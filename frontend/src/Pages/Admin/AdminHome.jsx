@@ -9,8 +9,10 @@ import {
   Card,
   EmptyState,
   OrderStatusBadge,
+  Toggle,
   cardClass,
 } from "./AdminKit";
+import { useToast } from "./adminFeedback";
 import { buttonClass, formatDateTime, formatMoney } from "./adminUtils";
 
 const pick = (o, a, b) => o?.[a] ?? o?.[b];
@@ -20,6 +22,30 @@ export default function AdminHome() {
   const { user } = useAuth();
   const [stats, setStats] = useState({ newOrders: null, total: null });
   const [recent, setRecent] = useState(null);
+  const toast = useToast();
+  const [snow, setSnow] = useState(null);
+  const [snowSaving, setSnowSaving] = useState(false);
+
+  useEffect(() => {
+    api
+      .getShippingSettings()
+      .then((settings) => setSnow(Boolean(settings?.snowEnabled ?? settings?.SnowEnabled)))
+      .catch(() => setSnow(false));
+  }, []);
+
+  const toggleSnow = async (value) => {
+    setSnowSaving(true);
+    try {
+      await api.setSnowEnabled(value);
+      setSnow(value);
+      window.dispatchEvent(new CustomEvent("proteini:snow", { detail: value }));
+      toast.success(value ? "It's snowing on the shop now." : "Snow turned off.");
+    } catch (snowError) {
+      toast.error(snowError.message);
+    } finally {
+      setSnowSaving(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +110,16 @@ export default function AdminHome() {
           </p>
         </Link>
       </div>
+
+      <Card bodyClassName="p-2">
+        <Toggle
+          checked={Boolean(snow)}
+          disabled={snow === null || snowSaving}
+          onChange={toggleSnow}
+          label="Make it snow"
+          description="Light snow falls over every shop page. Turn it off again after the holidays."
+        />
+      </Card>
 
       {/* latest orders */}
       <Card

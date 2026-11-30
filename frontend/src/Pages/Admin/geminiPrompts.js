@@ -31,16 +31,16 @@ const slot = (title, size, body) => ({ title, size, prompt: `${BASE}\n\n${body}`
 export const GEMINI_PROMPTS = {
   bannerDesktop: slot(
     "Homepage banner — desktop",
-    "2400 × 800 px (3:1)",
-    `Output: a wide homepage banner. Final size 2400 × 800 px (3:1).
-Gemini has no 3:1 option, so generate it at 21:9 with the highest resolution available. The top and bottom will be cropped a little to reach 3:1, so keep all text, logos and products inside the middle horizontal band with comfortable margins.
+    "3200 × 1200 px (8:3)",
+    `Output: a wide homepage banner. Final size 3200 × 1200 px (8:3).
+Gemini has no 8:3 option, so generate it at 21:9 with the highest resolution available. The sides will be cropped a little to reach 8:3, so keep all text, logos and products away from the left and right edges. On short screens the site also trims up to about 6% from the top and bottom, so keep a margin there too.
 Keep the bottom-centre strip free of important content (the slider dots sit there).`,
   ),
   bannerMobile: slot(
     "Homepage banner — phone",
-    "1080 × 1080 px (1:1)",
-    `Output: a square phone version of this banner. Final size 1080 × 1080 px (1:1), highest resolution available.
-Use the same photo, products, text and style. Only reposition the existing elements so everything fits the square (for example product on top, text underneath) and the text stays large and easy to read on a phone. Do not add new wording; the text follows the language rules above (Macedonian).
+    "1080 × 1350 px (4:5)",
+    `Output: a portrait phone version of this banner. Final size 1080 × 1350 px (4:5), generate at 4:5 with the highest resolution available.
+Use the same photo, products, text and style. Only reposition the existing elements so everything fits the portrait shape (for example text on top, product underneath; on small phones the site trims up to about 6% from the top and bottom, so keep a margin there) and the text stays large and easy to read on a phone. Do not add new wording; the text follows the language rules above (Macedonian).
 Keep the bottom-centre strip free of important content (the slider dots sit there).`,
   ),
   productPhoto: slot(

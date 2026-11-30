@@ -211,7 +211,7 @@ export default function NewInTheShop() {
         node = node.offsetParent;
       }
       if (node !== section) return;
-      root.style.setProperty("--home-peek", `${Math.ceil(top + title.offsetHeight + 14)}px`);
+      root.style.setProperty("--home-peek", `${Math.ceil(top + title.offsetHeight + 16)}px`);
     };
     measure();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
@@ -252,7 +252,7 @@ export default function NewInTheShop() {
     );
   } else if (products.length > 0) {
     content = (
-      <section className="relative w-full flex justify-center px-[25px] pt-5 pb-4 max-sm:px-4 sm:py-12">
+      <section className="relative w-full flex justify-center px-[25px] pt-3 pb-4 max-sm:px-4 sm:pt-[clamp(12px,calc(5vw_-_60px),64px)] sm:pb-12">
         <DrawnWave active={rowVisible} />
         <div className="w-full max-w-[1240px] flex flex-col justify-center">
           <div className="nis-head is-visible mb-4 flex items-end justify-between gap-4 sm:mb-7">

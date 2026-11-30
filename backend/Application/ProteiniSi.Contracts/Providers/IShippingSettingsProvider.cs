@@ -7,4 +7,5 @@ public interface IShippingSettingsProvider
 {
     Task<ShippingSettings?> GetAsync();
     Task UpdateAsync(UpdateShippingSettingsDto settings, string? updatedBy);
+    Task SetSnowAsync(bool enabled, string? updatedBy);
 }

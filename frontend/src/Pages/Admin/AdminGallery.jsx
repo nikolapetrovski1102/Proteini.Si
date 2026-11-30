@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiArrowDown, FiArrowUp, FiEdit2, FiImage, FiLink, FiMonitor, FiPlus, FiSmartphone, FiTrash2 } from "react-icons/fi";
 import { api } from "../../services/api";
 import {
@@ -18,8 +18,75 @@ import {
 } from "./AdminKit";
 import { useConfirm, useToast } from "./adminFeedback";
 import { formatDate } from "./adminUtils";
+import ImageCropper from "./ImageCropper";
+import { DEFAULT_CROP, cropImageToFile } from "./imageCrop";
+import { BANNER_SPECS } from "../Components/bannerSpec";
 
-const emptyUpload = { image: null, mobileImage: null, clickUrl: "", previewUrl: null, mobilePreviewUrl: null };
+// One banner image while it's being edited: where it comes from (a newly chosen file, or the
+// banner's current image), how it's cropped, and whether the crop was moved.
+const emptySlot = { src: null, isNew: false, name: "", crop: DEFAULT_CROP, touched: false };
+const slotFromFile = (file) => ({ src: URL.createObjectURL(file), isNew: true, name: file.name, crop: DEFAULT_CROP, touched: false });
+const slotFromUrl = (url) => (url ? { ...emptySlot, src: url, name: url.split("/").pop() } : emptySlot);
+// Only a new file or a moved/zoomed crop needs uploading; an untouched current image stays as is.
+const slotChanged = (slot) => Boolean(slot.src) && (slot.isNew || slot.touched);
+const slotToFile = (slot, spec) => cropImageToFile(slot.src, slot.crop, spec.w, spec.h, slot.name || `${spec.key}.jpg`);
+
+// Picker that turns into a crop frame in the banner's exact shape once there is an image, with
+// guides for what short screens hide and where the slider controls sit.
+function BannerImageField({ slot, spec, onChange, label, hint, promptKey, slides, removeLabel = "Remove" }) {
+  const inputRef = useRef(null);
+  const pick = (file) => file && onChange(slotFromFile(file));
+  if (!slot.src) {
+    return (
+      <ImagePicker
+        aspect={spec.aspectClass}
+        accept="image/jpeg,image/png,image/webp"
+        label={label}
+        hint={hint}
+        promptKey={promptKey}
+        onFile={pick}
+      />
+    );
+  }
+  return (
+    <div>
+      <ImageCropper
+        src={slot.src}
+        outW={spec.w}
+        outH={spec.h}
+        guides={spec}
+        slides={slides}
+        value={slot.crop}
+        onChange={(crop) => onChange({ ...slot, crop, touched: true })}
+      />
+      <div className="mt-1.5 flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold text-gray-700">
+          {spec.w} × {spec.h} px{slotChanged(slot) ? " · will be saved as cropped" : ""}
+        </span>
+        <span className="flex shrink-0 gap-3">
+          <button type="button" onClick={() => inputRef.current?.click()} className="text-xs font-semibold text-gray-700 hover:underline">
+            Replace
+          </button>
+          <button type="button" onClick={() => onChange(emptySlot)} className="text-xs font-semibold text-[#b3191f] hover:underline">
+            {removeLabel}
+          </button>
+        </span>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+const emptyUpload = { desktop: emptySlot, mobile: emptySlot, clickUrl: "" };
 
 export default function AdminGallery() {
   const confirm = useConfirm();
@@ -30,7 +97,7 @@ export default function AdminGallery() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [selectedSlider, setSelectedSlider] = useState(null);
   const [uploadForm, setUploadForm] = useState(emptyUpload);
-  const [editForm, setEditForm] = useState({ clickUrl: "", isActive: true });
+  const [editForm, setEditForm] = useState({ clickUrl: "", isActive: true, desktop: emptySlot, mobile: emptySlot });
   const [uploading, setUploading] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [reordering, setReordering] = useState(false);
@@ -59,13 +126,16 @@ export default function AdminGallery() {
 
   const handleUpload = async (e) => {
     e?.preventDefault();
-    if (!uploadForm.image) {
+    if (!uploadForm.desktop.src) {
       toast.error("Please choose a desktop image.");
       return;
     }
     setUploading(true);
     try {
-      await api.uploadHomeSlider(uploadForm.image, uploadForm.mobileImage || null, uploadForm.clickUrl || null);
+      // Both images are cut to the exact banner size in the browser before uploading.
+      const image = await slotToFile(uploadForm.desktop, BANNER_SPECS.desktop);
+      const mobileImage = uploadForm.mobile.src ? await slotToFile(uploadForm.mobile, BANNER_SPECS.mobile) : null;
+      await api.uploadHomeSlider(image, mobileImage, uploadForm.clickUrl || null);
       await fetchSliders();
       closeUpload();
       toast.success("Banner added. It's now live at the end of the slider.");
@@ -78,13 +148,32 @@ export default function AdminGallery() {
 
   const openEditModal = (slider) => {
     setSelectedSlider(slider);
-    setEditForm({ clickUrl: slider.clickUrl || "", isActive: slider.isActive });
+    setEditForm({
+      clickUrl: slider.clickUrl || "",
+      isActive: slider.isActive,
+      desktop: slotFromUrl(slider.imageUrl),
+      mobile: slotFromUrl(slider.mobileImageUrl),
+    });
   };
 
   const handleEdit = async (e) => {
     e?.preventDefault();
+    if (!editForm.desktop.src) {
+      toast.error("A banner needs a desktop image.");
+      return;
+    }
     setUpdating(true);
     try {
+      const desktopChanged = slotChanged(editForm.desktop);
+      const mobileChanged = slotChanged(editForm.mobile);
+      const removeMobile = !editForm.mobile.src && Boolean(selectedSlider.mobileImageUrl);
+      if (desktopChanged || mobileChanged || removeMobile) {
+        await api.replaceHomeSliderImages(selectedSlider.id, {
+          image: desktopChanged ? await slotToFile(editForm.desktop, BANNER_SPECS.desktop) : null,
+          mobileImage: mobileChanged ? await slotToFile(editForm.mobile, BANNER_SPECS.mobile) : null,
+          removeMobile,
+        });
+      }
       await api.updateHomeSlider(selectedSlider.id, {
         clickUrl: editForm.clickUrl,
         title: selectedSlider.title,
@@ -160,7 +249,7 @@ export default function AdminGallery() {
           <EmptyState
             icon={FiImage}
             title="No banners yet"
-            text="Upload a wide image (2400 × 800 px) to show at the top of the homepage."
+            text="Upload a desktop banner (3200 × 1200 px) and a phone banner (1080 × 1350 px) to show at the top of the homepage."
             action={<Button icon={FiPlus} onClick={() => setShowUploadModal(true)}>New banner</Button>}
           />
         ) : (
@@ -175,7 +264,7 @@ export default function AdminGallery() {
                 <button
                   type="button"
                   onClick={() => openEditModal(slider)}
-                  className={`relative aspect-[3/1] w-36 shrink-0 overflow-hidden rounded-lg bg-[#f6f5f1] sm:w-56 ${slider.isActive ? "" : "opacity-50 grayscale"}`}
+                  className={`relative aspect-[8/3] w-36 shrink-0 overflow-hidden rounded-lg bg-[#f6f5f1] sm:w-56 ${slider.isActive ? "" : "opacity-50 grayscale"}`}
                   aria-label={`Edit banner ${index + 1}`}
                 >
                   <img src={slider.imageUrl} alt="" className="h-full w-full object-cover" />
@@ -215,13 +304,13 @@ export default function AdminGallery() {
         onClose={closeUpload}
         size="lg"
         title="New banner"
-        description="Upload the wide desktop image. A separate mobile image is optional but looks much better on phones."
+        description="Desktop banner 3200 × 1200 px (8:3) and phone banner 1080 × 1350 px (4:5). Drag and zoom each image to choose what is shown. Pick a screen above each image to see exactly what it shows."
         footer={
           <>
             <Button variant="secondary" onClick={closeUpload}>
               Cancel
             </Button>
-            <Button onClick={handleUpload} loading={uploading} disabled={!uploadForm.image}>
+            <Button onClick={handleUpload} loading={uploading} disabled={!uploadForm.desktop.src}>
               {uploading ? "Uploading…" : "Upload banner"}
             </Button>
           </>
@@ -229,28 +318,26 @@ export default function AdminGallery() {
       >
         <form onSubmit={handleUpload} className="space-y-5">
           <Field label={<span className="inline-flex items-center gap-1.5"><FiMonitor size={14} /> Desktop image</span>} required>
-            <ImagePicker
-              preview={uploadForm.previewUrl}
-              aspect="aspect-[3/1]"
-              accept="image/jpeg,image/png,image/webp"
+            <BannerImageField
+              slot={uploadForm.desktop}
+              spec={BANNER_SPECS.desktop}
+              onChange={(desktop) => setUploadForm((f) => ({ ...f, desktop }))}
               label="Choose desktop image"
-              hint="JPG, PNG or WebP."
+              hint="3200 × 1200 px (8:3). JPG, PNG or WebP. You can crop it after choosing."
               promptKey="bannerDesktop"
-              onFile={(file) => setUploadForm((f) => ({ ...f, image: file, previewUrl: URL.createObjectURL(file) }))}
-              onClear={() => setUploadForm((f) => ({ ...f, image: null, previewUrl: null }))}
+                slides={sliders.filter((x) => x.isActive).length || 1}
             />
           </Field>
-          <div className="grid gap-5 sm:grid-cols-[200px_minmax(0,1fr)]">
-            <Field label={<span className="inline-flex items-center gap-1.5"><FiSmartphone size={14} /> Mobile image</span>}>
-              <ImagePicker
-                preview={uploadForm.mobilePreviewUrl}
-                aspect="aspect-square"
-                accept="image/jpeg,image/png,image/webp"
+          <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
+            <Field label={<span className="inline-flex items-center gap-1.5"><FiSmartphone size={14} /> Phone image</span>}>
+              <BannerImageField
+                slot={uploadForm.mobile}
+                spec={BANNER_SPECS.mobile}
+                onChange={(mobile) => setUploadForm((f) => ({ ...f, mobile }))}
                 label="Optional"
-                hint="Optional."
+                hint="1080 × 1350 px (4:5). Without it, phones show the desktop banner."
                 promptKey="bannerMobile"
-                onFile={(file) => setUploadForm((f) => ({ ...f, mobileImage: file, mobilePreviewUrl: URL.createObjectURL(file) }))}
-                onClear={() => setUploadForm((f) => ({ ...f, mobileImage: null, mobilePreviewUrl: null }))}
+                slides={sliders.filter((x) => x.isActive).length || 1}
               />
             </Field>
             <Field label="Link when clicked" hint="Optional. A page on the shop (/products?search=whey) or a full web address. Leave empty to make the banner not clickable.">
@@ -265,8 +352,9 @@ export default function AdminGallery() {
       <Modal
         open={Boolean(selectedSlider)}
         onClose={() => setSelectedSlider(null)}
-        size="md"
+        size="lg"
         title="Edit banner"
+        description="Drag and zoom to re-crop, or replace an image. Pick a screen above each image to see exactly what it shows."
         footer={
           <>
             <Button variant="secondary" onClick={() => setSelectedSlider(null)}>
@@ -279,13 +367,37 @@ export default function AdminGallery() {
         }
       >
         {selectedSlider && (
-          <form onSubmit={handleEdit} className="space-y-4">
-            <img src={selectedSlider.imageUrl} alt="" className="aspect-[3/1] w-full rounded-xl bg-[#f6f5f1] object-cover" />
-            <p className="text-xs text-gray-500">To change the image, upload a new banner and delete this one.</p>
-            <Field label="Link when clicked" hint="Leave empty to make the banner not clickable.">
-              <input data-autofocus className={inputClass} value={editForm.clickUrl} onChange={(e) => setEditForm((f) => ({ ...f, clickUrl: e.target.value }))} placeholder="/products?search=whey" />
+          <form onSubmit={handleEdit} className="space-y-5">
+            <Field label={<span className="inline-flex items-center gap-1.5"><FiMonitor size={14} /> Desktop image</span>} required>
+              <BannerImageField
+                slot={editForm.desktop}
+                spec={BANNER_SPECS.desktop}
+                onChange={(desktop) => setEditForm((f) => ({ ...f, desktop }))}
+                label="Choose desktop image"
+                hint="3200 × 1200 px (8:3). Required."
+                promptKey="bannerDesktop"
+                slides={sliders.filter((x) => x.isActive).length || 1}
+              />
             </Field>
-            <Toggle checked={editForm.isActive} onChange={(v) => setEditForm((f) => ({ ...f, isActive: v }))} label="Show on homepage" description="Turn off to hide the banner without deleting it." />
+            <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
+              <Field label={<span className="inline-flex items-center gap-1.5"><FiSmartphone size={14} /> Phone image</span>}>
+                <BannerImageField
+                  slot={editForm.mobile}
+                  spec={BANNER_SPECS.mobile}
+                  onChange={(mobile) => setEditForm((f) => ({ ...f, mobile }))}
+                  label="Add phone image"
+                  hint="1080 × 1350 px (4:5). Without it, phones show the desktop banner."
+                  promptKey="bannerMobile"
+                slides={sliders.filter((x) => x.isActive).length || 1}
+                />
+              </Field>
+              <div className="space-y-4">
+                <Field label="Link when clicked" hint="Leave empty to make the banner not clickable.">
+                  <input data-autofocus className={inputClass} value={editForm.clickUrl} onChange={(e) => setEditForm((f) => ({ ...f, clickUrl: e.target.value }))} placeholder="/products?search=whey" />
+                </Field>
+                <Toggle checked={editForm.isActive} onChange={(v) => setEditForm((f) => ({ ...f, isActive: v }))} label="Show on homepage" description="Turn off to hide the banner without deleting it." />
+              </div>
+            </div>
             <button type="submit" className="hidden" />
           </form>
         )}

@@ -23,3 +23,8 @@ public class LoyaltyRedeemTierDto
     public decimal MinOrder { get; set; }
     public decimal MaxPoints { get; set; }
 }
+
+public class SetSnowDto
+{
+    public bool Enabled { get; set; }
+}

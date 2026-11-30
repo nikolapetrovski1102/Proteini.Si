@@ -66,7 +66,7 @@ export default function Home() {
         image="/img/gym-12.jpg"
         imageOpacity={0.35}
         overlay="home-wash bg-gradient-to-b from-white/70 via-white/40 to-[#f6f5f1]"
-        className="sm:py-10"
+        className="sm:pt-2 sm:pb-10"
         reveal={false}
       >
         <NewInTheShop />

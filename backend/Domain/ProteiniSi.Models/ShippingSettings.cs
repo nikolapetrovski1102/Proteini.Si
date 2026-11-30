@@ -23,6 +23,9 @@ public class ShippingSettings
     // Courier tracking page with a {number} placeholder, e.g. https://courier.example/track?n={number}.
     public string? TrackingUrlTemplate { get; set; }
 
+    // Falling snow over the shop (admin overview switch).
+    public bool SnowEnabled { get; set; }
+
     public const string TrackingNumberPlaceholder = "{number}";
 
     /// <summary>Tracking link for <paramref name="trackingNumber"/> from <see cref="TrackingUrlTemplate"/>; null when either is missing.</summary>

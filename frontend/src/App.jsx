@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { LanguageProvider } from "./Pages/translation/LanguageContext";
 import Footer from "./Pages/Components/Footer";
 import Header from "./Pages/Components/Header";
+import SnowEffect from "./Pages/Components/SnowEffect";
 import LanguageModal from "./Pages/Components/LanguageModal";
 import ProtectedRoute from "./contexts/ProtectedRoute";
 import AdminRoute from "./contexts/AdminRoute";
@@ -298,6 +299,7 @@ function AppContent() {
       </Routes>
 
       {showLayout && !isAdmin && <Footer />}
+      {showLayout && !isAdmin && <SnowEffect />}
 
       <ScrollToTopButton />
       {showLayout && <CookieConsent />}

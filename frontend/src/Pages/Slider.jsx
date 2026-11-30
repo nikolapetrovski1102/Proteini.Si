@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 import { InlineLoader } from "./Components/Loaders/BrandLoader";
 import { useNavigate } from "react-router-dom";
+import { BANNER_SPECS, MOBILE_BREAKPOINT } from "./Components/bannerSpec";
 
 const SLIDE_MS = 8000;
 
@@ -55,13 +56,12 @@ export default function Slider() {
   const [error, setError] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < MOBILE_BREAKPOINT);
   const touchStartX = useRef(null);
   const sectionRef = useRef(null);
-  const [ratios, setRatios] = useState(() => cached?.ratios || {}); // natural width/height per slide image
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    const handleResize = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
@@ -92,10 +92,10 @@ export default function Slider() {
 
   const count = sliders.length;
 
-  // Remember the list and the banner shapes for the next visit.
+  // Remember the list for the next visit.
   useEffect(() => {
-    if (count) writeCache({ sliders, ratios });
-  }, [sliders, ratios, count]);
+    if (count) writeCache({ sliders });
+  }, [sliders, count]);
 
   const goTo = useCallback(
     (index) => {
@@ -151,39 +151,25 @@ export default function Slider() {
     }
   };
 
-  // The hero takes the banner's own shape (width 100%, height from its aspect ratio, capped at
-  // the visible screen), so the whole banner is shown and nothing is cropped on the sides.
-  // Until the first image reports its size we assume the usual banner shape (3:1 desktop, 1:1 phone),
-  // so the hero doesn't start short and jump (which would also trip the next section's animation).
-  const firstRatio = (sliders[0] && ratios[sliders[0].id]) || (isMobile ? 1 : 3);
-
-  // Mobile: the hero leaves room under it for the next section's title to peek in (--home-peek,
-  // measured by that section). Portrait banners (4:5) end in an empty dark strip under the CTA,
-  // so the slide is pinned to the top and that strip is what gets trimmed. It never shrinks past
-  // MOBILE_SAFE_RATIO (just under the CTA), so the headline and link always stay whole.
-  const MOBILE_SAFE_RATIO = 1080 / 1130;
-  const trimMobile = isMobile && firstRatio < 1;
-  const mobileHeight = (ratio) =>
-    `min(calc(100vw / ${ratio}), max(calc(100vw / ${MOBILE_SAFE_RATIO}), calc(100svh - var(--hero-top, var(--header-h, 0px)) - var(--tabbar-h, 0px) - var(--home-peek, 96px))))`;
-  const heroStyle = trimMobile
-    ? { height: mobileHeight(firstRatio) }
-    : { aspectRatio: firstRatio, maxHeight: "calc(100svh - var(--hero-top, var(--header-h)))" };
-
-  // A slide whose shape differs from the hero is shown whole over a blurred copy of itself.
-  const needsBackdrop = (slider) => {
-    const r = ratios[slider.id];
-    return Boolean(r) && Math.abs(r / firstRatio - 1) > 0.03;
+  // Banner shapes: desktop 3200x1200 (8:3), phone 1080x1350 (4:5). The hero is always full width
+  // and every banner fills it edge to edge (object-cover), so there are never bars around it.
+  // Its height is the banner's own shape, but never more than the screen minus the header and
+  // the next section's title (--home-peek, measured by that section), so that title is always in
+  // view; then the banner's top and bottom are trimmed evenly. It never gets flatter than
+  // MIN_RATIO, so at most a thin strip (~5% top and bottom) is ever cut off.
+  const spec = isMobile ? BANNER_SPECS.mobile : BANNER_SPECS.desktop;
+  const heroRatio = spec.w / spec.h;
+  const minRatio = spec.minRatio;
+  const below = isMobile ? " - var(--tabbar-h, 0px)" : "";
+  const heroStyle = {
+    height: `min(calc(100vw / ${heroRatio}), max(calc(100vw / ${minRatio}), calc(100svh - var(--hero-top, var(--header-h, 0px))${below} - var(--home-peek, 120px))))`,
   };
 
   if (loading) {
     return (
       <section
         className="home-section w-full flex items-center justify-center bg-[#141409]"
-        style={
-          isMobile
-            ? { height: `min(calc(100vw / 1), calc(100svh - var(--hero-top, var(--header-h, 0px)) - var(--tabbar-h, 0px) - var(--home-peek, 96px)))`, minHeight: 220 }
-            : { aspectRatio: 3, maxHeight: "calc(100svh - var(--hero-top, var(--header-h)))", minHeight: 220 }
-        }
+        style={heroStyle}
       >
         <InlineLoader size={40} />
       </section>
@@ -215,7 +201,6 @@ export default function Slider() {
     >
       {sliders.map((slider, i) => {
         const active = i === currentIndex;
-        const backdrop = needsBackdrop(slider);
         // Only the slide on screen and its neighbours load their images (hidden slides used to all
         // download at once and slow down the banner actually shown). Slide 0 always renders so the
         // hero never starts empty; slides seen before come back from the browser cache.
@@ -230,25 +215,11 @@ export default function Slider() {
             onClick={() => handleSlideClick(slider)}
             aria-hidden={!active}
           >
-            {load && backdrop && (
-              <img
-                src={getImageUrl(slider)}
-                alt=""
-                aria-hidden="true"
-                className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl"
-              />
-            )}
             {load && <img
               src={getImageUrl(slider)}
               alt={slider.title || `slide-${i + 1}`}
               fetchPriority={i === 0 ? "high" : "low"}
-              onLoad={(e) => {
-                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-                if (w && h && ratios[slider.id] !== w / h) {
-                  setRatios((prev) => ({ ...prev, [slider.id]: w / h }));
-                }
-              }}
-              className={`relative h-full w-full ${trimMobile && !backdrop ? "object-cover object-top" : "object-contain"}`}
+              className="absolute inset-0 h-full w-full object-cover object-center"
             />}
           </div>
         );

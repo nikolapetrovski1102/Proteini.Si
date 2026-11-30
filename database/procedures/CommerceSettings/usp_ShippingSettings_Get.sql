@@ -9,7 +9,7 @@ BEGIN
 
     SELECT FlatDeliveryFee, CashOnDeliveryFee, FreeDeliveryThreshold, HomeDeliveryEnabled, CardPaymentEnabled,
            CourierCodThreshold, CourierCodFixedFee, CourierCodPercent,
-           LoyaltyMinBalance, LoyaltyRedeemTiers, TrackingUrlTemplate
+           LoyaltyMinBalance, LoyaltyRedeemTiers, TrackingUrlTemplate, SnowEnabled
     FROM dbo.ShippingSettings
     WHERE ShippingSettingsId = 1;
 END

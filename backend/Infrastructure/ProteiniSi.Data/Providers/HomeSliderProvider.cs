@@ -37,6 +37,14 @@ public class HomeSliderProvider(ISqlHelper sql) : IHomeSliderProvider
             slider.IsActive
         }) > 0;
 
+    public async Task<bool> SetImagesAsync(int id, string imagePath, string? mobileImagePath) =>
+        await sql.ExecuteScalarAsync<int>(StoredProcedures.HomeSlider.SetImages, new
+        {
+            Id = id,
+            ImageUrl = imagePath,
+            MobileImageUrl = mobileImagePath
+        }) > 0;
+
     public async Task<bool> DeleteAsync(int id) =>
         await sql.ExecuteScalarAsync<int>(StoredProcedures.HomeSlider.Delete, new { Id = id }) > 0;
 

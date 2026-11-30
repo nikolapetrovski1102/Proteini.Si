@@ -733,6 +733,11 @@ export const api = {
     return this.requestPromotionAdmin("/HomeShowcase", "PUT", showcase);
   },
 
+  // "Make it snow" switch on the admin overview (falling snow over the shop).
+  async setSnowEnabled(enabled) {
+    return this.requestPromotionAdmin("/CommerceSettings/snow", "PUT", { enabled: Boolean(enabled) });
+  },
+
   async updateShippingSettings(settings) {
     return this.requestPromotionAdmin(
       "/CommerceSettings/shipping",
@@ -2525,6 +2530,24 @@ export const api = {
       console.error("Upload home slider error:", error);
       throw error;
     }
+  },
+
+  // Replace a home slider's desktop and/or phone image (removeMobile: phones use the desktop image)
+  async replaceHomeSliderImages(id, { image = null, mobileImage = null, removeMobile = false } = {}) {
+    const token = this.getToken();
+    const formData = new FormData();
+    if (image) formData.append("Image", image);
+    if (mobileImage) formData.append("MobileImage", mobileImage);
+    if (removeMobile) formData.append("RemoveMobileImage", "true");
+
+    const response = await fetch(`${API_BASE_URL}/admin/homeslider/${id}/images`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Failed to update banner images");
+    return data;
   },
 
   // Update a home slider (ClickUrl, Title, IsActive)

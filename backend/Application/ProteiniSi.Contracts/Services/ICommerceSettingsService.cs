@@ -7,4 +7,5 @@ public interface ICommerceSettingsService
 {
     Task<ShippingSettings> GetShippingAsync();
     Task UpdateShippingAsync(UpdateShippingSettingsDto settings, string? updatedBy);
+    Task SetSnowAsync(bool enabled, string? updatedBy);
 }

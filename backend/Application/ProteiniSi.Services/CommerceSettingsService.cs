@@ -62,6 +62,8 @@ public class CommerceSettingsService(IShippingSettingsProvider provider) : IComm
         await provider.UpdateAsync(settings, updatedBy);
     }
 
+    public Task SetSnowAsync(bool enabled, string? updatedBy) => provider.SetSnowAsync(enabled, updatedBy);
+
     private static BadRequestException Invalid(string message) =>
         new(message, new { status = false, message });
 }

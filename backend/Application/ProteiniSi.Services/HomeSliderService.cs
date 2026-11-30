@@ -43,6 +43,35 @@ public class HomeSliderService(IHomeSliderProvider provider, IImageStorageServic
             throw ErrorBody("Failed to update home slider");
     }
 
+    public async Task<HomeSliderImagesDto> ReplaceImagesAsync(int id, ReplaceHomeSliderImagesDto images)
+    {
+        var existing = await provider.GetByIdAsync(id) ?? throw NotFound();
+
+        var hasImage = images.Image is { Length: > 0 };
+        var hasMobileImage = images.MobileImage is { Length: > 0 };
+        if (!hasImage && !hasMobileImage && !images.RemoveMobileImage)
+            throw ErrorBody("Nothing to change");
+
+        if (hasImage) ValidateImage(images.Image!);
+        if (hasMobileImage) ValidateImage(images.MobileImage!);
+
+        var imagePath = hasImage ? await SaveImageAsync(images.Image!, "desktop") : existing.ImageUrl;
+        var mobileImagePath = hasMobileImage
+            ? await SaveImageAsync(images.MobileImage!, "mobile")
+            : images.RemoveMobileImage ? null : existing.MobileImageUrl;
+
+        if (!await provider.SetImagesAsync(id, imagePath, mobileImagePath))
+            throw ErrorBody("Failed to update home slider images");
+
+        // New files get new names (images are cached for a year), so the old files can go.
+        bool StillUsed(string? path) => path == imagePath || path == mobileImagePath;
+        if (!StillUsed(existing.ImageUrl)) storage.Delete(existing.ImageUrl);
+        if (existing.MobileImageUrl != existing.ImageUrl && !StillUsed(existing.MobileImageUrl))
+            storage.Delete(existing.MobileImageUrl);
+
+        return new HomeSliderImagesDto(imagePath, mobileImagePath);
+    }
+
     public async Task DeleteAsync(int id)
     {
         var existing = await provider.GetByIdAsync(id) ?? throw NotFound();

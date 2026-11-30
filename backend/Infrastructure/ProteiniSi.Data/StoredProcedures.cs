@@ -102,6 +102,7 @@ public static class StoredProcedures
         public const string GetById = "dbo.usp_HomeSlider_GetById";
         public const string Create = "dbo.usp_HomeSlider_Create";
         public const string Update = "dbo.usp_HomeSlider_Update";
+        public const string SetImages = "dbo.usp_HomeSlider_SetImages";
         public const string Delete = "dbo.usp_HomeSlider_Delete";
         public const string Reorder = "dbo.usp_HomeSlider_Reorder";
     }
@@ -119,6 +120,7 @@ public static class StoredProcedures
     {
         public const string GetShipping = "dbo.usp_ShippingSettings_Get";
         public const string UpdateShipping = "dbo.usp_ShippingSettings_Update";
+        public const string SetSnow = "dbo.usp_ShippingSettings_SetSnow";
     }
 
     public static class DynamicContent

@@ -30,4 +30,7 @@ public class ShippingSettingsProvider(ISqlHelper sql) : IShippingSettingsProvide
                     .Select(t => new { minOrder = t.MinOrder, maxPoints = Math.Floor(t.MaxPoints) })),
             settings.TrackingUrlTemplate
         });
+
+    public Task SetSnowAsync(bool enabled, string? updatedBy) =>
+        sql.ExecuteAsync(StoredProcedures.CommerceSettings.SetSnow, new { SnowEnabled = enabled, UpdatedBy = updatedBy });
 }
