@@ -81,6 +81,8 @@ const randomSlug = () => {
 
 const shortUrl = (slug) => `${window.location.origin}/r/${slug}`;
 const codeUrl = (code) => `${window.location.origin}/?code=${encodeURIComponent(code)}`;
+// The affiliate's own page: only the products the code applies to (whole shop for an "all" code).
+const offerPath = (code) => `/offer/${encodeURIComponent(code)}`;
 
 async function copyText(text) {
   try {
@@ -993,10 +995,27 @@ function AffiliateDetailsModal({ id, range, onClose, onChanged, onNewLink, onEdi
                         </td>
                         <td className={`${tdClass} whitespace-nowrap text-right`}>
                           <CopyButton text={codeUrl(c.code)} label="Copy direct link with this code (?code=)" />
+                          {c.appliesTo && c.appliesTo !== "all" && (
+                            <>
+                              <CopyButton text={`${window.location.origin}${offerPath(c.code)}`} label="Copy link to this code's products page" />
+                              <IconButton
+                                icon={FiExternalLink}
+                                label="Open this code's products page"
+                                onClick={() => window.open(offerPath(c.code), "_blank", "noopener")}
+                              />
+                            </>
+                          )}
                           <IconButton
                             icon={FiLink}
                             label="Make a short link for this code"
-                            onClick={() => onNewLink({ promoCodeId: c.promoCodeId, affiliateId: id, slug: suggestSlug(`${a.name}-${c.code}`) })}
+                            onClick={() =>
+                              onNewLink({
+                                promoCodeId: c.promoCodeId,
+                                affiliateId: id,
+                                slug: suggestSlug(`${a.name}-${c.code}`),
+                                ...(c.appliesTo && c.appliesTo !== "all" ? { targetPath: offerPath(c.code) } : {}),
+                              })
+                            }
                           />
                         </td>
                       </tr>

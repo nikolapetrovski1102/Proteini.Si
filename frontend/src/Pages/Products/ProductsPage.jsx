@@ -15,6 +15,9 @@ import { applySeoMetadata } from "../../utils/seo";
 import { notify } from "../Components/Feedback/siteFeedback";
 import { formatAmount } from "../../utils/formatPrice";
 
+// On/off filters kept in the URL as ?key=true.
+const STATUS_FILTER_KEYS = ["onSale", "upcomingPromotions", "newProducts", "bestSellers", "outlet", "inStock", "justForMe"];
+
 export default function ProductsPage() {
   const location = useLocation();
   const [products, setProducts] = useState([]);
@@ -391,57 +394,37 @@ export default function ProductsPage() {
     handleFilterChange({});
   };
 
+  // "Show all" links (home rails, goals, sports, cart) open the shop with the filter in router state only.
+  // Move it into the URL (replacing the entry), so Back from a product returns to the same filtered list
+  // instead of all products.
   useEffect(() => {
-    if (location.state?.preSelectedFilter) {
-      const { preSelectedFilter, filterValue } = location.state;
+    const preSelectedFilter = location.state?.preSelectedFilter;
+    if (!preSelectedFilter) return;
+    const { filterValue } = location.state;
 
-      if (preSelectedFilter === "outlet") {
-        setSelectedFilters({ outlet: filterValue });
-        fetchProducts({ outlet: filterValue }, 1, false);
-      } else if (preSelectedFilter === "newProducts") {
-        setSelectedFilters({ newProducts: filterValue });
-        fetchProducts({ newProducts: filterValue }, 1, false);
-      } else if (preSelectedFilter === "bestSellers") {
-        setSelectedFilters({ bestSellers: filterValue });
-        fetchProducts({ bestSellers: filterValue }, 1, false);
-      } else if (preSelectedFilter === "onSale") {
-        setSelectedFilters({ onSale: filterValue });
-        fetchProducts({ onSale: filterValue }, 1, false);
-      } else if (preSelectedFilter === "upcomingPromotions") {
-        setSelectedFilters({ upcomingPromotions: filterValue });
-        fetchProducts({ upcomingPromotions: filterValue }, 1, false);
-      } else if (preSelectedFilter === "justForMe") {
-        setSelectedFilters({ justForMe: filterValue });
-        fetchProducts({ justForMe: filterValue }, 1, false);
-      } else if (
-        preSelectedFilter === "goalIds" &&
-        filterOptions.goals.length > 0
-      ) {
-        const goal = filterOptions.goals.find(
-          (g) => g.goal_Name === filterValue,
-        );
-        if (goal) {
-          const newFilters = { goalIds: [goal.goal_Id] };
-          setSelectedFilters(newFilters);
-          fetchProducts(newFilters, 1, false);
-        }
-      } else if (
-        preSelectedFilter === "sportIds" &&
-        filterOptions.sports.length > 0
-      ) {
-        const sport = filterOptions.sports.find(
-          (s) => s.sport_Name === filterValue,
-        );
-        if (sport) {
-          const newFilters = { sportIds: [sport.sport_Id] };
-          setSelectedFilters(newFilters);
-          fetchProducts(newFilters, 1, false);
-        }
-      }
-
-      window.history.replaceState({}, document.title);
+    let next = {};
+    if (STATUS_FILTER_KEYS.includes(preSelectedFilter)) {
+      next = { [preSelectedFilter]: filterValue };
+    } else if (preSelectedFilter === "goalIds" || preSelectedFilter === "sportIds") {
+      // Goals and sports arrive by name; wait for the lists to map them to ids.
+      if (!optionsLoaded) return;
+      const match =
+        preSelectedFilter === "goalIds"
+          ? filterOptions.goals.find((g) => g.goal_Name === filterValue)?.goal_Id
+          : filterOptions.sports.find((s) => s.sport_Name === filterValue)?.sport_Id;
+      if (match != null) next = { [preSelectedFilter]: [match] };
     }
-  }, [location.state, filterOptions.goals, filterOptions.sports]);
+
+    // Same page (e.g. /goals/lose-weight), the filter added as a query; no router state left behind.
+    const params = new URLSearchParams();
+    Object.entries(next).forEach(([key, value]) => {
+      if (Array.isArray(value) && value.length > 0) params.set(key, value.join(","));
+      else if (value === true) params.set(key, "true");
+    });
+    const query = params.toString();
+    setSelectedFilters(next);
+    navigate(`${location.pathname}${query ? `?${query}` : ""}`, { replace: true });
+  }, [location.state, filterOptions.goals, filterOptions.sports, optionsLoaded]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -557,6 +540,7 @@ export default function ProductsPage() {
       urlFilters.bestSellers = true;
     if (searchParams.get("outlet") === "true") urlFilters.outlet = true;
     if (searchParams.get("inStock") === "true") urlFilters.inStock = true;
+    if (searchParams.get("justForMe") === "true") urlFilters.justForMe = true;
 
     const minPrice = searchParams.get("minPrice");
     const maxPrice = searchParams.get("maxPrice");
@@ -591,7 +575,8 @@ export default function ProductsPage() {
         } else if (typeof value === "number" && value > 0) {
           params.set(key, value.toString());
         } else if (typeof value === "string" && value) {
-          params.set(key, value);
+          // The page reads a search back from ?search=, not ?searchTerm=.
+          params.set(key === "searchTerm" ? "search" : key, value);
         }
       });
 
@@ -604,14 +589,19 @@ export default function ProductsPage() {
           categoryPath = `/${category.category_Slug}`;
         }
       } else if (categoryIds.length === 2) {
+        // A parent with one of its own subcategories: the subcategory path says it all.
         const child = filterOptions.categories.find(
           (c) =>
             categoryIds.includes(c.category_Id) &&
-            c.parent_Category_Id !== null,
+            categoryIds.includes(c.parent_Category_Id),
         );
         if (child) {
           categoryPath = `/${child.category_Slug}`;
         }
+      }
+      // Anything else (e.g. two subcategories) goes in the query, so Back does not drop categories.
+      if (categoryIds.length > 0 && !categoryPath) {
+        params.set("categoryIds", categoryIds.join(","));
       }
 
       if (brandIds.length === 1) {
@@ -674,6 +664,9 @@ export default function ProductsPage() {
     const pathCategories = parseCategoriesFromPath();
     if (pathCategories.length > 0) {
       urlFilters.categoryIds = pathCategories;
+    } else if (searchParams.get("categoryIds")) {
+      // Several categories that one path segment cannot express.
+      urlFilters.categoryIds = searchParams.get("categoryIds").split(",").map(Number).filter(Boolean);
     }
 
     const brandId = searchParams.get("brandId");
@@ -754,6 +747,10 @@ export default function ProductsPage() {
 
     if (searchParams.get("inStock") === "true") {
       urlFilters.inStock = true;
+    }
+
+    if (searchParams.get("justForMe") === "true") {
+      urlFilters.justForMe = true;
     }
 
     const minPrice = searchParams.get("minPrice");

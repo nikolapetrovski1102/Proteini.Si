@@ -24,6 +24,7 @@ import Support from "./Pages/Support";
 import Tips from "./Pages/Tips";
 import TipArticle from "./Pages/TipArticle";
 import ProductsPage from "./Pages/Products/ProductsPage";
+import AffiliateOfferPage from "./Pages/Products/AffiliateOfferPage";
 import CollectionPage from "./Pages/Products/CollectionPage";
 import Login from "./Pages/LoginPages/Login";
 import Profile from "./Pages/ProfilePages/Profile";
@@ -145,6 +146,7 @@ function AppContent() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/unsubscribe" element={<Unsubscribe />} />
         <Route path="/r/:slug" element={<ShortLinkRedirect />} />
+        <Route path="/offer/:code" element={<AffiliateOfferPage />} />
 
         {/* LANDING PAGE - No layout */}
         <Route path="/landing" element={<Landing />} />
