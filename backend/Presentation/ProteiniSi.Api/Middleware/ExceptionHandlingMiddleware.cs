@@ -20,6 +20,15 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             else
                 await WriteBodyAsync(context, ex.StatusCode, ex.Body);
         }
+        catch (Exception ex) when (IsClientDisconnect(ex, context))
+        {
+            // The visitor closed the page or lost connection mid-request (nginx logs 499):
+            // nothing is wrong on our side, so it must not alert as an error.
+            logger.LogWarning("Client aborted {Method} {Path}: {Message}",
+                context.Request.Method, context.Request.Path, ex.Message);
+
+            await WriteErrorAsync(context, StatusCodes.Status400BadRequest, "Request was not completed.");
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled error on {Method} {Path}", context.Request.Method, context.Request.Path);
@@ -27,6 +36,10 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             await WriteErrorAsync(context, StatusCodes.Status500InternalServerError, "An unexpected error occurred.");
         }
     }
+
+    private static bool IsClientDisconnect(Exception ex, HttpContext context) =>
+        ex is BadHttpRequestException { Message: "Unexpected end of request content." }
+        || (ex is OperationCanceledException && context.RequestAborted.IsCancellationRequested);
 
     private static async Task WriteErrorAsync(HttpContext context, int statusCode, string message)
     {
