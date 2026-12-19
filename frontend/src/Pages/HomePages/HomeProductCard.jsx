@@ -6,7 +6,7 @@ import { Starburst } from "./sections/Decor";
 import { BoxIcon } from "../Components/ShopIcons";
 import { referralPrice, useReferralOffer } from "../../utils/referralOffer";
 import Price from "../Components/Price";
-import { formatPackagingLabel } from "../../utils/unitCount";
+import { formatPackagingLabel, parsePillCount } from "../../utils/unitCount";
 
 
 // Clothing is listed once per product (sizes are picked on the product page), so it links to the plain product.
@@ -24,6 +24,7 @@ export const productHref = (product) =>
  *  large       – wider rail card with a shorter 5:4 image (for featured rails)
  *  language    – "al" shows the Albanian name when there is one
  *  showStock   – mark sold-out products and drop quick purchase for them
+ *  showFlavor  – name the card's flavour next to its weight (search results list every flavour)
  */
 
 /** True when the listed product (or its shown packaging) has nothing left to sell. */
@@ -42,6 +43,7 @@ export default function HomeProductCard({
   fluid = false,
   large = false,
   showStock = false,
+  showFlavor = false,
   language,
   saleEndLocale,
 }) {
@@ -55,9 +57,9 @@ export default function HomeProductCard({
     productId: product.parent_Product_Id || product.product_Id,
     price: hasSale ? salePrice : regularPrice,
     isGiftVoucher: product.isGiftVoucher,
+    onSale: hasSale,
   });
   const finalPrice = codePrice ?? (hasSale ? salePrice : regularPrice);
-    onSale: hasSale,
   const hasDiscount = finalPrice > 0 && finalPrice < regularPrice;
   const discount = hasDiscount ? discountPercent(regularPrice, finalPrice) : 0;
   const saleEndDate = showSaleEnd && hasSale ? formatSaleEndDate(product, saleEndLocale) : null;
@@ -70,10 +72,17 @@ export default function HomeProductCard({
 
   // Same tub listed once per weight: show the weight under the name so the cards can be told apart.
   // Capsule products show only the pill count ("90 капсули"), not the pack weight.
-  const packagingLabel =
+  const weightLabel =
     product.isVariant && !product.isApparel && (product.variantPackagingName || product.variantUnitCount)
       ? formatPackagingLabel(product.variantPackagingName, product, translate)
       : "";
+  // Search results list each flavour as its own card, so the flavour goes before the weight.
+  // A pill count typed as the flavour ("60 капсули") is never shown as a flavour.
+  const flavorLabel =
+    showFlavor && product.isVariant && !product.isApparel && !parsePillCount(product.variantFlavorName)
+      ? product.variantFlavorName || ""
+      : "";
+  const packagingLabel = [flavorLabel, weightLabel].filter(Boolean).join(" · ");
 
   const details = product.isApparel
     ? [

@@ -93,7 +93,8 @@ public class ProductProvider(ISqlHelper sql) : IProductProvider
             PinCategoryIds = TableParameters.IntList(query.PinCategoryIds),
             PinBrandIds = TableParameters.IntList(query.PinBrandIds),
             query.PinAll,
-            query.RecommendedForYou
+            query.RecommendedForYou,
+            query.SplitFlavors
         }, async grid =>
         {
             var totalCount = await grid.ReadSingleAsync<int>();

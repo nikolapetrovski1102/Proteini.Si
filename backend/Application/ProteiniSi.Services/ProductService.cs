@@ -153,6 +153,7 @@ public class ProductService(IProductProvider provider, IImageStorageService imag
             RecommendedForYou = filters.RecommendedForYou == true,
             GiftVouchers = filters.GiftVouchers == true,
             JustForMe = filters.JustForMe == true,
+            SplitFlavors = filters.SplitFlavors == true,
             SortBy = sortBy,
             SortDesc = sortDesc,
             Offset = (filters.Page - 1) * filters.PageSize,

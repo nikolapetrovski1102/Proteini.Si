@@ -39,7 +39,10 @@ CREATE OR ALTER PROCEDURE dbo.usp_Product_Filter
     @PinBrandIds dbo.IntList READONLY,
     @PinAll BIT = 0,
     -- Optional (older API builds leave it off): only products the admin marked "recommended for you".
-    @RecommendedForYou BIT = 0
+    @RecommendedForYou BIT = 0,
+    -- Optional (older API builds leave it off): one row per flavour instead of one per packaging. The header search
+    -- uses it so every flavour of a matching product is listed. Clothing stays one row per product.
+    @SplitFlavors BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -95,10 +98,17 @@ BEGIN
             pv.*,
             CASE WHEN ap.Product_Id IS NOT NULL THEN 1 ELSE 0 END AS IsApparel,
             CASE WHEN ap.Product_Id IS NOT NULL THEN N'apparel' ELSE
-                COALESCE(
-                    CONVERT(nvarchar(50), pv.Packaging_Id),
-                    NULLIF(LOWER(LTRIM(RTRIM(pv.Packaging_Name))), ''),
-                    CONCAT('variant-', pv.Variant_Id)
+                CONCAT(
+                    COALESCE(
+                        CONVERT(nvarchar(50), pv.Packaging_Id),
+                        NULLIF(LOWER(LTRIM(RTRIM(pv.Packaging_Name))), ''),
+                        CONCAT('variant-', pv.Variant_Id)
+                    ),
+                    CASE WHEN @SplitFlavors = 1 THEN CONCAT(N'|', COALESCE(
+                        CONVERT(nvarchar(50), pv.Flavor_Id),
+                        NULLIF(LOWER(LTRIM(RTRIM(pv.Flavor_Name))), ''),
+                        CONCAT('variant-', pv.Variant_Id)
+                    )) ELSE N'' END
                 )
             END AS GroupKey
         FROM dbo.ProductVariants pv
@@ -185,6 +195,7 @@ BEGIN
             END
         ELSE 99 END AS SearchRank,
         ISNULL(ps.SoldCount, 0) AS SoldCount,
+        ISNULL(v.Display_Order, 0) AS VariantDisplayOrder,
         CASE
             WHEN LOWER(COALESCE(b.Brand_Name, '')) LIKE '%battery%' THEN 0
             WHEN LOWER(COALESCE(b.Brand_Name, '')) LIKE '%sportnahrung%' THEN 0
@@ -307,6 +318,7 @@ BEGIN
         CASE WHEN @SortBy = 'soldcount' AND @SortDesc = 1 THEN SoldCount END DESC,
         CASE WHEN @SortBy = 'soldcount' THEN PriorityRank END ASC,
         Product_Id ASC,
+        VariantDisplayOrder ASC,
         Variant_Id ASC
     OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
 END

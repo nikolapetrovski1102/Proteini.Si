@@ -13,6 +13,7 @@ import { useTheme } from "../Hooks/useTheme";
 import { api } from "../../services/api";
 import Price from "./Price";
 import { CountryFlag } from "./AddressFields";
+import { formatPackagingLabel, parsePillCount } from "../../utils/unitCount";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -64,7 +65,25 @@ const normalizeSearchProduct = (product) => {
     brand: product.BrandName || product.brandName || product.Brand_Name || "",
     price,
     salePrice: comparePrice > 0 && comparePrice < price ? comparePrice : null,
+    // Header search lists every flavour of a product, so each row names its flavour and weight.
+    isVariant: Boolean(product.isVariant || product.variant_Id),
+    isApparel: Boolean(product.isApparel),
+    flavor: product.variantFlavorName || "",
+    variantPackagingName: product.variantPackagingName || "",
+    variantUnitCount: product.variantUnitCount,
+    variantUnitForm: product.variantUnitForm,
   };
+};
+
+const searchResultDetails = (product, translate) => {
+  if (!product.isVariant || product.isApparel) return "";
+  const packaging =
+    product.variantPackagingName || product.variantUnitCount
+      ? formatPackagingLabel(product.variantPackagingName, product, translate)
+      : "";
+  // A pill count typed as the flavour ("60 капсули") is never shown as a flavour.
+  const flavor = parsePillCount(product.flavor) ? "" : product.flavor;
+  return [flavor, packaging].filter(Boolean).join(" · ");
 };
 
 
@@ -88,6 +107,8 @@ const CloseIcon = () => (
 );
 
 function SearchResult({ product, onSelect }) {
+  const { translate } = useLanguage();
+  const details = searchResultDetails(product, translate);
   return (
     <button
       type="button"
@@ -109,6 +130,7 @@ function SearchResult({ product, onSelect }) {
           <p className="text-[11px] uppercase tracking-wide text-gray-500">{product.brand}</p>
         )}
         <p className="line-clamp-2 text-sm font-medium text-gray-900">{product.name}</p>
+        {details && <p className="truncate text-xs text-gray-500">{details}</p>}
       </div>
       <div className="whitespace-nowrap text-right text-sm">
         {product.salePrice ? (
@@ -146,6 +168,7 @@ function useProductSearch(term, { enabled = true, pageSize = 8 } = {}) {
           searchTerm: trimmed,
           page: 1,
           pageSize,
+          splitFlavors: true,
           sortBy: "priority",
           sortOrder: "ASC",
         });
@@ -239,7 +262,7 @@ export default function Header() {
   const offerItems = buildOfferItems(translate);
   const brandItems = brands?.length ? brands : FALLBACK_BRANDS;
 
-  const desktopSearch = useProductSearch(searchTerm, { pageSize: 8 });
+  const desktopSearch = useProductSearch(searchTerm, { pageSize: 12 });
   const mobileSearch = useProductSearch(mobileSearchTerm, {
     enabled: isMobileSearchOpen,
     pageSize: 20,

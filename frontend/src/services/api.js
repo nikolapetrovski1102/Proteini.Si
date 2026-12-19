@@ -515,6 +515,7 @@ export const api = {
         upcomingPromotions: filters.upcomingPromotions || false,
         giftVouchers: filters.giftVouchers || false,
         justForMe: filters.justForMe || false,
+        splitFlavors: filters.splitFlavors || false,
         searchTerm:
           filters.searchTerm && filters.searchTerm !== "string"
             ? filters.searchTerm

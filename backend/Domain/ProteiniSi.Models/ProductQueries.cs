@@ -44,6 +44,7 @@ public class ProductFilterQuery
     public bool RecommendedForYou { get; set; }
     public bool GiftVouchers { get; set; }
     public bool JustForMe { get; set; }
+    public bool SplitFlavors { get; set; }
     public bool HasSearch { get; set; }
     public List<string> SearchTerms { get; set; } = [];
     public string? SearchExact { get; set; }
