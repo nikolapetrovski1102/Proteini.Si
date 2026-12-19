@@ -2,52 +2,48 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- Which of @ProductIds the promo code applies to. A category target also covers its subcategories.
+-- Which cart lines a promo code applies to. Returns one row per eligible line:
+--   * (ProductId, NULL) for a product in @ProductIds bought without a variant;
+--   * (ProductId, VariantId) for a variant in @VariantIds.
+-- A line is eligible when its product is in the code's scope and, for a code that skips products
+-- on discount, its own price isn't discounted right now.
 CREATE OR ALTER PROCEDURE dbo.usp_PromoCode_GetEligibleProducts
     @PromoCodeId INT,
-    @ProductIds dbo.IntList READONLY
+    @ProductIds dbo.IntList READONLY,
+    @VariantIds dbo.IntList READONLY
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @AppliesTo NVARCHAR(20) = (SELECT AppliesTo FROM dbo.PromoCodes WHERE PromoCodeId = @PromoCodeId);
+    DECLARE @ExcludeDiscounted BIT = (SELECT ExcludeDiscounted FROM dbo.PromoCodes WHERE PromoCodeId = @PromoCodeId);
+    DECLARE @Today DATE = CAST(GETDATE() AS date);
 
-    IF @AppliesTo IS NULL
-    BEGIN
-        SELECT CAST(NULL AS INT) AS ProductId WHERE 1 = 0;
-        RETURN;
-    END
+    DECLARE @Scope TABLE (ProductId INT NOT NULL PRIMARY KEY);
+    INSERT INTO @Scope (ProductId)
+    SELECT DISTINCT s.ProductId
+    FROM dbo.fn_PromoCode_ScopeProducts(@PromoCodeId) s
+    WHERE s.ProductId IN (SELECT Id FROM @ProductIds)
+       OR s.ProductId IN (SELECT pv.Product_Id FROM dbo.ProductVariants pv INNER JOIN @VariantIds v ON v.Id = pv.Variant_Id);
 
-    IF @AppliesTo = N'all'
-    BEGIN
-        SELECT ids.Id AS ProductId FROM @ProductIds ids;
-        RETURN;
-    END
+    SELECT p.Product_Id AS ProductId, CAST(NULL AS INT) AS VariantId
+    FROM dbo.Products p
+    INNER JOIN @ProductIds ids ON ids.Id = p.Product_Id
+    INNER JOIN @Scope s ON s.ProductId = p.Product_Id
+    WHERE ISNULL(@ExcludeDiscounted, 0) = 0
+       OR CASE WHEN p.ProductsOnSale = 1
+                    AND (p.SaleEndDate IS NULL OR p.SaleEndDate >= @Today)
+                    AND p.SalePrice > 0 AND p.SalePrice < p.Price THEN 1 ELSE 0 END = 0
 
-    IF @AppliesTo = N'products'
-    BEGIN
-        SELECT ids.Id AS ProductId
-        FROM @ProductIds ids
-        WHERE EXISTS (SELECT 1 FROM dbo.PromoCodeTargets t
-                      WHERE t.PromoCodeId = @PromoCodeId AND t.TargetType = N'product' AND t.TargetId = ids.Id);
-        RETURN;
-    END
+    UNION ALL
 
-    ;WITH Tree AS (
-        SELECT c.Category_Id, 0 AS Depth
-        FROM dbo.ProductCategories c
-        INNER JOIN dbo.PromoCodeTargets t
-            ON t.PromoCodeId = @PromoCodeId AND t.TargetType = N'category' AND t.TargetId = c.Category_Id
-        UNION ALL
-        SELECT child.Category_Id, Tree.Depth + 1
-        FROM dbo.ProductCategories child
-        INNER JOIN Tree ON child.Parent_Category_Id = Tree.Category_Id
-        WHERE Tree.Depth < 10
-    )
-    SELECT ids.Id AS ProductId
-    FROM @ProductIds ids
-    WHERE EXISTS (SELECT 1 FROM dbo.ProductCategoryMapping m
-                  INNER JOIN Tree ON Tree.Category_Id = m.Category_Id
-                  WHERE m.Product_Id = ids.Id);
+    SELECT pv.Product_Id, pv.Variant_Id
+    FROM dbo.ProductVariants pv
+    INNER JOIN @VariantIds ids ON ids.Id = pv.Variant_Id
+    INNER JOIN @Scope s ON s.ProductId = pv.Product_Id
+    INNER JOIN dbo.Products p ON p.Product_Id = pv.Product_Id
+    WHERE ISNULL(@ExcludeDiscounted, 0) = 0
+       OR CASE WHEN p.ProductsOnSale = 1
+                    AND (p.SaleEndDate IS NULL OR p.SaleEndDate >= @Today)
+                    AND pv.Compare_Price > 0 AND pv.Compare_Price < pv.Price THEN 1 ELSE 0 END = 0;
 END
 GO

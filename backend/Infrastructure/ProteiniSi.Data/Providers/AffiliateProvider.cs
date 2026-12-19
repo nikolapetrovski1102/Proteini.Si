@@ -57,7 +57,9 @@ public class AffiliateProvider(ISqlHelper sql) : IAffiliateProvider
             values.IsActive,
             values.Scope.AppliesTo,
             ProductIds = TableParameters.IntList(values.Scope.ProductIds),
-            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds)
+            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds),
+            BrandIds = TableParameters.IntList(values.Scope.BrandIds),
+            values.Scope.ExcludeDiscounted
         });
         return ((AffiliateWriteResult)row!.Result, row.Id);
     }
@@ -86,7 +88,9 @@ public class AffiliateProvider(ISqlHelper sql) : IAffiliateProvider
             values.TargetPath,
             values.Scope.AppliesTo,
             ProductIds = TableParameters.IntList(values.Scope.ProductIds),
-            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds)
+            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds),
+            BrandIds = TableParameters.IntList(values.Scope.BrandIds),
+            values.Scope.ExcludeDiscounted
         });
         // QuickCreate reports 1 = duplicate code, 2 = duplicate slug, which match AffiliateWriteResult.
         var result = (AffiliateWriteResult)row!.Result;

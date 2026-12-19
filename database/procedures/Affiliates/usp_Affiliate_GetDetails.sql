@@ -23,10 +23,13 @@ BEGIN
            pc.MinimumOrderAmount, pc.MaximumDiscountAmount, pc.UsageLimit, pc.PerCustomerLimit,
            pc.ValidFrom, pc.ValidUntil, pc.IsActive, pc.CreatedAt,
            pc.AppliesTo,
+           pc.ExcludeDiscounted,
            (SELECT STRING_AGG(CAST(t.TargetId AS NVARCHAR(20)), N',') FROM dbo.PromoCodeTargets t
             WHERE t.PromoCodeId = pc.PromoCodeId AND t.TargetType = N'product') AS ProductIdList,
            (SELECT STRING_AGG(CAST(t.TargetId AS NVARCHAR(20)), N',') FROM dbo.PromoCodeTargets t
             WHERE t.PromoCodeId = pc.PromoCodeId AND t.TargetType = N'category') AS CategoryIdList,
+           (SELECT STRING_AGG(CAST(t.TargetId AS NVARCHAR(20)), N',') FROM dbo.PromoCodeTargets t
+            WHERE t.PromoCodeId = pc.PromoCodeId AND t.TargetType = N'brand') AS BrandIdList,
            ISNULL(s.Orders, 0) AS Orders,
            ISNULL(s.NetSales, 0) AS NetSales,
            ISNULL(s.DiscountGiven, 0) AS DiscountGiven

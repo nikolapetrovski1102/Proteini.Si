@@ -25,6 +25,8 @@ public class AffiliateQuickCreateDto : AffiliateUpsertDto, IPromotionScopeDto
     public string? AppliesTo { get; set; }
     public List<int>? ProductIds { get; set; }
     public List<int>? CategoryIds { get; set; }
+    public List<int>? BrandIds { get; set; }
+    public bool ExcludeDiscounted { get; set; }
 }
 
 public class ShortLinkUpsertDto

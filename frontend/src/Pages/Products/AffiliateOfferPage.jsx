@@ -10,6 +10,7 @@ import { normalizeReferralCode, saveReferralCode } from "../../utils/referral";
 import { filterText } from "../../utils/filterLabels";
 import { applySeoMetadata } from "../../utils/seo";
 import { notify } from "../Components/Feedback/siteFeedback";
+import { offerCoversAll } from "../../utils/referralPricing";
 
 const PAGE_SIZE = 40;
 
@@ -35,7 +36,7 @@ export default function AffiliateOfferPage() {
   const [favorites, setFavorites] = useState({});
 
   const query = (preview) => ({
-    ...(preview?.appliesTo !== "all" ? { productIds: preview?.productIds || [] } : {}),
+    ...(!offerCoversAll(preview) ? { productIds: preview?.productIds || [] } : {}),
     sortBy: "priority",
     sortOrder: "ASC",
     pageSize: PAGE_SIZE,

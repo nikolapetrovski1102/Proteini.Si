@@ -31,15 +31,15 @@ public class PromotionService(IPromotionProvider provider) : IPromotionService
             throw Failure(error);
 
         var eligibleSubtotal = validation.Subtotal;
-        if (!PromoScope.IsAll(promo!.AppliesTo))
+        if (promo!.ChecksLines)
         {
             var lines = (validation.Items ?? [])
                 .Where(item => item.ProductId > 0 && item.Quantity > 0 && item.Price >= 0)
-                .Select(item => (item.ProductId, LineTotal: item.Price * item.Quantity))
+                .Select(item => (Line: new PromoLineKey(item.ProductId, item.VariantId is > 0 ? item.VariantId : null), LineTotal: item.Price * item.Quantity))
                 .ToList();
             var eligible = lines.Count == 0
-                ? new HashSet<int>()
-                : await provider.GetEligibleProductIdsAsync(promo.PromoCodeId, lines.Select(line => line.ProductId));
+                ? new HashSet<PromoLineKey>()
+                : await provider.GetEligibleLinesAsync(promo.PromoCodeId, lines.Select(line => line.Line));
             eligibleSubtotal = Math.Min(PromotionMath.EligibleSubtotal(lines, eligible), validation.Subtotal);
             if (eligibleSubtotal <= 0)
                 throw Failure(PromotionMath.NoEligibleItems);
@@ -59,13 +59,14 @@ public class PromotionService(IPromotionProvider provider) : IPromotionService
         // The minimum order is checked against the cart at checkout, so it doesn't hide the preview.
         if (promo == null || ValidatePromotion(promo, decimal.MaxValue) != null) return null;
 
-        var all = PromoScope.IsAll(promo.AppliesTo);
+        var all = !promo.ChecksLines;
         var productIds = all ? [] : await provider.GetTargetProductIdsAsync(promo.PromoCodeId);
         if (!all && productIds.Count == 0) return null;
 
         return new PromotionPreview(promo.Code, promo.Description, promo.DiscountType.ToLowerInvariant(), promo.DiscountValue,
             promo.MinimumOrderAmount, promo.MaximumDiscountAmount, promo.ValidUntil,
-            all ? PromoScope.All : promo.AppliesTo.ToLowerInvariant(), productIds.Distinct().Order().ToList());
+            PromoScope.IsAll(promo.AppliesTo) ? PromoScope.All : promo.AppliesTo.ToLowerInvariant(), productIds.Distinct().Order().ToList(),
+            promo.ExcludeDiscounted);
     }
 
     public Task<List<PromoCode>> GetCodesAsync() => provider.GetCodesAsync();

@@ -57,6 +57,7 @@ export default function HomeProductCard({
     isGiftVoucher: product.isGiftVoucher,
   });
   const finalPrice = codePrice ?? (hasSale ? salePrice : regularPrice);
+    onSale: hasSale,
   const hasDiscount = finalPrice > 0 && finalPrice < regularPrice;
   const discount = hasDiscount ? discountPercent(regularPrice, finalPrice) : 0;
   const saleEndDate = showSaleEnd && hasSale ? formatSaleEndDate(product, saleEndLocale) : null;

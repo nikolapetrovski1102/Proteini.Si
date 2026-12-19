@@ -1,5 +1,6 @@
 import { useLanguage } from "../translation/LanguageContext";
 import { formatMkd } from "../../utils/formatPrice";
+import { offerCoversAll } from "../../utils/referralPricing";
 
 /*
  * "Your personal discount": the visitor's affiliate code, shown as a coupon-style card before
@@ -25,10 +26,11 @@ function useOfferText(offer) {
     Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), translate(key));
 
   const value = Number(offer.discountValue) || 0;
+  const all = offerCoversAll(offer);
   const headline =
     offer.discountType === "percentage"
-      ? fill(offer.appliesTo === "all" ? "referralPercentAll" : "referralPercentSome", { value: `${value}%` })
-      : fill(offer.appliesTo === "all" ? "referralFixedAll" : "referralFixedSome", { value: formatMkd(value) });
+      ? fill(all ? "referralPercentAll" : "referralPercentSome", { value: `${value}%` })
+      : fill(all ? "referralFixedAll" : "referralFixedSome", { value: formatMkd(value) });
 
   const until = formatDate(offer.validUntil);
   const conditions = [

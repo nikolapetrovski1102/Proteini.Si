@@ -25,34 +25,42 @@ public static class PromotionMath
         return PriceFormat.RoundDiscount(Math.Min(Math.Max(discount, 0m), eligibleSubtotal));
     }
 
-    /// <summary>Sum of the lines whose product the code applies to.</summary>
-    public static decimal EligibleSubtotal(IEnumerable<(int ProductId, decimal LineTotal)> lines, IReadOnlySet<int> eligibleProductIds) =>
-        lines.Where(line => eligibleProductIds.Contains(line.ProductId)).Sum(line => line.LineTotal);
+    /// <summary>Sum of the lines the code applies to (same product, and same variant when bought as one).</summary>
+    public static decimal EligibleSubtotal(IEnumerable<(PromoLineKey Line, decimal LineTotal)> lines, IReadOnlySet<PromoLineKey> eligibleLines) =>
+        lines.Where(line => eligibleLines.Contains(line.Line)).Sum(line => line.LineTotal);
 
     /// <summary>Normalizes and checks the "applies to" part of a code form. Returns an error message or the scope.</summary>
     public static (PromoCodeScope? Scope, string? Error) ToScope(IPromotionScopeDto dto)
     {
         var appliesTo = (dto.AppliesTo ?? PromoScope.All).Trim().ToLowerInvariant();
+        var skip = dto.ExcludeDiscounted;
         switch (appliesTo)
         {
             case "" or PromoScope.All:
-                return (PromoCodeScope.Everything, null);
+                return (PromoCodeScope.Everything with { ExcludeDiscounted = skip }, null);
             case PromoScope.Products:
             {
                 var ids = CleanIds(dto.ProductIds);
                 if (ids.Length == 0) return (null, "Choose at least one product, or make the code apply to all products.");
                 if (ids.Length > MaxTargets) return (null, $"A code can apply to at most {MaxTargets} products.");
-                return (new PromoCodeScope(PromoScope.Products, ids, []), null);
+                return (new PromoCodeScope(PromoScope.Products, ids, [], [], skip), null);
             }
             case PromoScope.Categories:
             {
                 var ids = CleanIds(dto.CategoryIds);
                 if (ids.Length == 0) return (null, "Choose at least one category, or make the code apply to all products.");
                 if (ids.Length > MaxTargets) return (null, $"A code can apply to at most {MaxTargets} categories.");
-                return (new PromoCodeScope(PromoScope.Categories, [], ids), null);
+                return (new PromoCodeScope(PromoScope.Categories, [], ids, [], skip), null);
+            }
+            case PromoScope.Brands:
+            {
+                var ids = CleanIds(dto.BrandIds);
+                if (ids.Length == 0) return (null, "Choose at least one brand, or make the code apply to all products.");
+                if (ids.Length > MaxTargets) return (null, $"A code can apply to at most {MaxTargets} brands.");
+                return (new PromoCodeScope(PromoScope.Brands, [], [], ids, skip), null);
             }
             default:
-                return (null, "Applies to must be all products, products or categories.");
+                return (null, "Applies to must be all products, products, categories or brands.");
         }
     }
 

@@ -51,6 +51,7 @@ function useReferralCartDiscount(offer, items, total) {
       .filter((item) => !isPendingCartItem(item))
       .map((item) => ({
         productId: item.product_Id,
+        variantId: item.variant_Id || null,
         price: Number(item.price) || 0,
         quantity: Number(item.quantity) || 1,
       })),

@@ -22,7 +22,9 @@ CREATE OR ALTER PROCEDURE dbo.usp_Affiliate_QuickCreate
     @TargetPath NVARCHAR(4000),
     @AppliesTo NVARCHAR(20) = NULL,
     @ProductIds dbo.IntList READONLY,
-    @CategoryIds dbo.IntList READONLY
+    @CategoryIds dbo.IntList READONLY,
+    @BrandIds dbo.IntList READONLY,
+    @ExcludeDiscounted BIT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -56,7 +58,7 @@ BEGIN
          NULL, @PerCustomerLimit, NULL, @ValidUntil, @IsActive, @AffiliateId, GETDATE(), GETDATE());
     DECLARE @PromoCodeId INT = CAST(SCOPE_IDENTITY() AS INT);
 
-    EXEC dbo.usp_PromoCode_SetTargets @PromoCodeId, @AppliesTo, @ProductIds, @CategoryIds;
+    EXEC dbo.usp_PromoCode_SetTargets @PromoCodeId, @AppliesTo, @ProductIds, @CategoryIds, @BrandIds, @ExcludeDiscounted;
 
     INSERT INTO dbo.ShortLinks (Slug, TargetPath, PromoCodeId, AffiliateId, Label, IsActive, CreatedAt, UpdatedAt)
     VALUES (@Slug, @TargetPath, @PromoCodeId, @AffiliateId, @Name, @IsActive, GETDATE(), GETDATE());

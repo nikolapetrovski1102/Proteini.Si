@@ -995,7 +995,7 @@ function AffiliateDetailsModal({ id, range, onClose, onChanged, onNewLink, onEdi
                         </td>
                         <td className={`${tdClass} whitespace-nowrap text-right`}>
                           <CopyButton text={codeUrl(c.code)} label="Copy direct link with this code (?code=)" />
-                          {c.appliesTo && c.appliesTo !== "all" && (
+                          {((c.appliesTo && c.appliesTo !== "all") || c.excludeDiscounted) && (
                             <>
                               <CopyButton text={`${window.location.origin}${offerPath(c.code)}`} label="Copy link to this code's products page" />
                               <IconButton
@@ -1013,7 +1013,7 @@ function AffiliateDetailsModal({ id, range, onClose, onChanged, onNewLink, onEdi
                                 promoCodeId: c.promoCodeId,
                                 affiliateId: id,
                                 slug: suggestSlug(`${a.name}-${c.code}`),
-                                ...(c.appliesTo && c.appliesTo !== "all" ? { targetPath: offerPath(c.code) } : {}),
+                                ...(((c.appliesTo && c.appliesTo !== "all") || c.excludeDiscounted) ? { targetPath: offerPath(c.code) } : {}),
                               })
                             }
                           />

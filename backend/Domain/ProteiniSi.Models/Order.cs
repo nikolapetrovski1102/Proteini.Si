@@ -58,6 +58,7 @@ public class CheckoutPromotion
     public int TimesUsed { get; set; }
     public int CustomerTimesUsed { get; set; }
     public string AppliesTo { get; set; } = PromoScope.All;
+    public bool ExcludeDiscounted { get; set; }
 }
 
 public class CheckoutFreeGift

@@ -31,7 +31,9 @@ public class PromotionProvider(ISqlHelper sql) : IPromotionProvider
             values.IsActive,
             values.Scope.AppliesTo,
             ProductIds = TableParameters.IntList(values.Scope.ProductIds),
-            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds)
+            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds),
+            BrandIds = TableParameters.IntList(values.Scope.BrandIds),
+            values.Scope.ExcludeDiscounted
         });
         return ((PromotionWriteResult)row!.Result, row.PromoCodeId);
     }
@@ -53,15 +55,32 @@ public class PromotionProvider(ISqlHelper sql) : IPromotionProvider
             values.IsActive,
             values.Scope.AppliesTo,
             ProductIds = TableParameters.IntList(values.Scope.ProductIds),
-            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds)
+            CategoryIds = TableParameters.IntList(values.Scope.CategoryIds),
+            BrandIds = TableParameters.IntList(values.Scope.BrandIds),
+            values.Scope.ExcludeDiscounted
         });
 
-    public async Task<HashSet<int>> GetEligibleProductIdsAsync(int promoCodeId, IEnumerable<int> productIds) =>
-        [.. await sql.QueryAsync<int>(StoredProcedures.Promotions.GetEligibleProducts, new
+    public Task<HashSet<PromoLineKey>> GetEligibleLinesAsync(int promoCodeId, IEnumerable<PromoLineKey> lines) =>
+        GetEligibleLinesAsync(sql, promoCodeId, lines);
+
+    /// <summary>Lines bought as a variant are checked by variant, the rest by product. Shared with checkout.</summary>
+    internal static async Task<HashSet<PromoLineKey>> GetEligibleLinesAsync(ISqlHelper sql, int promoCodeId, IEnumerable<PromoLineKey> lines)
+    {
+        var list = lines.ToList();
+        var rows = await sql.QueryAsync<EligibleLineRow>(StoredProcedures.Promotions.GetEligibleProducts, new
         {
             PromoCodeId = promoCodeId,
-            ProductIds = TableParameters.IntList(productIds)
-        })];
+            ProductIds = TableParameters.IntList(list.Where(line => line.VariantId == null).Select(line => line.ProductId)),
+            VariantIds = TableParameters.IntList(list.Where(line => line.VariantId != null).Select(line => line.VariantId!.Value))
+        });
+        return rows.Select(row => new PromoLineKey(row.ProductId, row.VariantId)).ToHashSet();
+    }
+
+    private sealed class EligibleLineRow
+    {
+        public int ProductId { get; init; }
+        public int? VariantId { get; init; }
+    }
 
     public Task<List<int>> GetTargetProductIdsAsync(int promoCodeId) =>
         sql.QueryAsync<int>(StoredProcedures.Promotions.GetTargetProducts, new { PromoCodeId = promoCodeId });

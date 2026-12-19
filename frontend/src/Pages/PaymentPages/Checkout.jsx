@@ -451,11 +451,13 @@ export default function Checkout() {
 
   const cartTotal = cart?.total || 0;
   const cartItems = useMemo(() => cart?.items || [], [cart?.items]);
-  // Sent when checking a promo code: a code can be limited to some products or categories.
+  // Sent when checking a promo code: a code can be limited to some products, categories or brands,
+  // or skip products on discount (checked per variant).
   const promotionLines = useMemo(
     () =>
       cartItems.map((item) => ({
         productId: item.product_Id,
+        variantId: item.variant_Id || null,
         price: Number(item.price) || 0,
         quantity: Number(item.quantity) || 1,
       })),
@@ -463,7 +465,7 @@ export default function Checkout() {
   );
   const promotionLinesRef = useRef(promotionLines);
   promotionLinesRef.current = promotionLines;
-  const promotionLinesKey = promotionLines.map((l) => `${l.productId}x${l.quantity}@${l.price}`).join(",");
+  const promotionLinesKey = promotionLines.map((l) => `${l.productId}:${l.variantId || ""}x${l.quantity}@${l.price}`).join(",");
   const promotionErrorText = (error) =>
     error?.message === "This code doesn't apply to the products in your cart."
       ? translate("promotionNotForTheseProducts")

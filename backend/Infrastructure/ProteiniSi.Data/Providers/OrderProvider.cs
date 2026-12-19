@@ -24,12 +24,8 @@ public class OrderProvider(ISqlHelper sql) : IOrderProvider
     public Task<CheckoutPromotion?> GetPromotionAsync(string code, int userId, string customerEmail) =>
         sql.QuerySingleOrDefaultAsync<CheckoutPromotion>(StoredProcedures.Orders.GetPromotion, new { Code = code, UserId = userId, CustomerEmail = customerEmail });
 
-    public async Task<HashSet<int>> GetPromotionEligibleProductIdsAsync(int promoCodeId, IEnumerable<int> productIds) =>
-        [.. await sql.QueryAsync<int>(StoredProcedures.Promotions.GetEligibleProducts, new
-        {
-            PromoCodeId = promoCodeId,
-            ProductIds = TableParameters.IntList(productIds)
-        })];
+    public Task<HashSet<PromoLineKey>> GetPromotionEligibleLinesAsync(int promoCodeId, IEnumerable<PromoLineKey> lines) =>
+        PromotionProvider.GetEligibleLinesAsync(sql, promoCodeId, lines);
 
     public Task<CheckoutFreeGift?> GetFreeGiftAsync(int freeGiftId, decimal subtotal) =>
         sql.QuerySingleOrDefaultAsync<CheckoutFreeGift>(StoredProcedures.Orders.GetFreeGift, new { FreeGiftId = freeGiftId, Subtotal = subtotal });

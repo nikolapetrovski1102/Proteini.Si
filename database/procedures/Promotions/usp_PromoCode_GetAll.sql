@@ -23,10 +23,13 @@ BEGIN
            pc.UpdatedAt,
            pc.AffiliateId,
            pc.AppliesTo,
+           pc.ExcludeDiscounted,
            (SELECT STRING_AGG(CAST(t.TargetId AS NVARCHAR(20)), N',') FROM dbo.PromoCodeTargets t
             WHERE t.PromoCodeId = pc.PromoCodeId AND t.TargetType = N'product') AS ProductIdList,
            (SELECT STRING_AGG(CAST(t.TargetId AS NVARCHAR(20)), N',') FROM dbo.PromoCodeTargets t
             WHERE t.PromoCodeId = pc.PromoCodeId AND t.TargetType = N'category') AS CategoryIdList,
+           (SELECT STRING_AGG(CAST(t.TargetId AS NVARCHAR(20)), N',') FROM dbo.PromoCodeTargets t
+            WHERE t.PromoCodeId = pc.PromoCodeId AND t.TargetType = N'brand') AS BrandIdList,
            a.Name AS AffiliateName,
            (SELECT COUNT(*) FROM dbo.PromoCodeUsages u WHERE u.PromoCodeId = pc.PromoCodeId) AS TimesUsed,
            (SELECT COALESCE(SUM(u.DiscountAmount), 0) FROM dbo.PromoCodeUsages u WHERE u.PromoCodeId = pc.PromoCodeId) AS TotalDiscount

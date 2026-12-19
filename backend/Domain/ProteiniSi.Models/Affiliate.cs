@@ -56,10 +56,13 @@ public class AffiliateCode
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
     public string AppliesTo { get; set; } = PromoScope.All;
+    public bool ExcludeDiscounted { get; set; }
     [JsonIgnore] public string? ProductIdList { get; set; }
     [JsonIgnore] public string? CategoryIdList { get; set; }
+    [JsonIgnore] public string? BrandIdList { get; set; }
     public int[] ProductIds => PromoScope.ParseIds(ProductIdList);
     public int[] CategoryIds => PromoScope.ParseIds(CategoryIdList);
+    public int[] BrandIds => PromoScope.ParseIds(BrandIdList);
     public int Orders { get; set; }
     public decimal NetSales { get; set; }
     public decimal DiscountGiven { get; set; }

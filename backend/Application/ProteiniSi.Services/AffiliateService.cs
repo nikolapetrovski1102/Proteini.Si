@@ -77,7 +77,9 @@ public partial class AffiliateService(IAffiliateProvider provider) : IAffiliateS
             IsActive = dto.IsActive,
             AppliesTo = dto.AppliesTo,
             ProductIds = dto.ProductIds,
-            CategoryIds = dto.CategoryIds
+            CategoryIds = dto.CategoryIds,
+            BrandIds = dto.BrandIds,
+            ExcludeDiscounted = dto.ExcludeDiscounted
         });
         if (dto.PerCustomerLimit is <= 0) throw Failure("Uses per customer must be at least 1, or empty for unlimited.");
 

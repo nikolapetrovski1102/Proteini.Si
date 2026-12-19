@@ -169,7 +169,7 @@ namespace ProteiniSi.Services
             }
 
             var promotion = await ResolvePromotionAsync(orderDto.Promo_Code, subtotal,
-                orderItems.Select(item => (item.Product_Id, item.Subtotal)).ToList(), userId, userEmail);
+                orderItems.Select(item => (new PromoLineKey(item.Product_Id, item.Variant_Id), item.Subtotal)).ToList(), userId, userEmail);
             if (!string.IsNullOrWhiteSpace(orderDto.Promo_Code) && promotion == null)
                 throw BadRequest("The promotion code is invalid, expired, unavailable, or does not meet the order requirements.");
 
@@ -414,7 +414,7 @@ namespace ProteiniSi.Services
         };
 
         private async Task<PromotionApplication?> ResolvePromotionAsync(
-            string? rawCode, decimal subtotal, IReadOnlyList<(int ProductId, decimal LineTotal)> lines, int userId, string? customerEmail)
+            string? rawCode, decimal subtotal, IReadOnlyList<(PromoLineKey Line, decimal LineTotal)> lines, int userId, string? customerEmail)
         {
             if (string.IsNullOrWhiteSpace(rawCode)) return null;
             var code = rawCode.Trim().ToUpperInvariant();
@@ -428,12 +428,12 @@ namespace ProteiniSi.Services
             if (promo.UsageLimit != null && promo.TimesUsed >= promo.UsageLimit) return null;
             if (promo.PerCustomerLimit != null && promo.CustomerTimesUsed >= promo.PerCustomerLimit) return null;
 
-            // A code limited to some products or categories only discounts those items;
-            // the minimum order amount above still counts the whole cart.
+            // A code limited to some products, categories or brands, or one that skips products on discount,
+            // only discounts the matching items; the minimum order amount above still counts the whole cart.
             var eligibleSubtotal = subtotal;
-            if (!PromoScope.IsAll(promo.AppliesTo))
+            if (PromoScope.ChecksLines(promo.AppliesTo, promo.ExcludeDiscounted))
             {
-                var eligible = await orderProvider.GetPromotionEligibleProductIdsAsync(promo.PromoCodeId, lines.Select(line => line.ProductId));
+                var eligible = await orderProvider.GetPromotionEligibleLinesAsync(promo.PromoCodeId, lines.Select(line => line.Line));
                 eligibleSubtotal = Math.Min(PromotionMath.EligibleSubtotal(lines, eligible), subtotal);
                 if (eligibleSubtotal <= 0) return null;
             }

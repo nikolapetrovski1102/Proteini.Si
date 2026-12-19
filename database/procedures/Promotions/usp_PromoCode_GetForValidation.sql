@@ -22,6 +22,7 @@ BEGIN
            pc.ValidUntil,
            pc.IsActive,
            pc.AppliesTo,
+           pc.ExcludeDiscounted,
            (SELECT COUNT(*) FROM dbo.PromoCodeUsages u WHERE u.PromoCodeId = pc.PromoCodeId) AS TimesUsed,
            (SELECT COUNT(*) FROM dbo.PromoCodeUsages u
             WHERE u.PromoCodeId = pc.PromoCodeId

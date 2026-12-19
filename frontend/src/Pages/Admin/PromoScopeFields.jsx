@@ -1,16 +1,42 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiX } from "react-icons/fi";
+import { api } from "../../services/api";
 import { searchText } from "../../utils/searchText";
-import { Badge, SearchInput, Segmented } from "./AdminKit";
-import { categoryName, productName, scopeFromCode, scopeSummary } from "./promoScope";
+import { Badge, SearchInput, Segmented, Toggle } from "./AdminKit";
+import { brandName, categoryName, productName, scopeFromCode, scopeSummary } from "./promoScope";
 
-/* "Applies to" for promo codes and affiliate codes: all products, specific products or categories. */
+/*
+ * "Applies to" for promo codes and affiliate codes: all products, specific products, categories or brands,
+ * plus "skip products on discount".
+ */
+
+// Brands for the picker and the code lists: loaded once per page, shared by every form and badge.
+let brandsRequest = null;
+function useBrands() {
+  const [brands, setBrands] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    brandsRequest ||= api.getAdminBrands().then(
+      (rows) => (Array.isArray(rows) ? rows : []),
+      () => {
+        brandsRequest = null; // try again next time
+        return [];
+      },
+    );
+    brandsRequest.then((rows) => alive && setBrands(rows));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return brands;
+}
 
 export function ScopeBadge({ code, products, categories, className = "" }) {
-  if (!code?.appliesTo || code.appliesTo === "all") return null;
+  const brands = useBrands();
+  if ((!code?.appliesTo || code.appliesTo === "all") && !code?.excludeDiscounted) return null;
   return (
     <Badge tone="yellow" className={`max-w-[260px] truncate ${className}`}>
-      {scopeSummary(code, products, categories)}
+      {scopeSummary(code, products, categories, brands)}
     </Badge>
   );
 }
@@ -51,6 +77,7 @@ function CheckRow({ checked, onChange, children, depth = 0 }) {
  */
 export default function PromoScopeFields({ value, onChange, products = [], categories = [] }) {
   const [search, setSearch] = useState("");
+  const brands = useBrands();
   const scope = scopeFromCode(value);
   const set = (patch) => onChange({ ...scope, ...patch });
 
@@ -78,6 +105,11 @@ export default function PromoScopeFields({ value, onChange, products = [], categ
     return rows;
   }, [categories]);
 
+  const sortedBrands = useMemo(
+    () => [...brands].sort((a, b) => (a.brand_Name || "").localeCompare(b.brand_Name || "", undefined, { sensitivity: "base" })),
+    [brands],
+  );
+
   return (
     <div className="space-y-3">
       <Segmented
@@ -90,10 +122,15 @@ export default function PromoScopeFields({ value, onChange, products = [], categ
           { value: "all", label: "All products" },
           { value: "products", label: "Products" },
           { value: "categories", label: "Categories" },
+          { value: "brands", label: "Brands" },
         ]}
       />
 
-      {scope.appliesTo === "all" && <p className="text-sm text-gray-500">The discount applies to everything in the cart.</p>}
+      {scope.appliesTo === "all" && (
+        <p className="text-sm text-gray-500">
+          {scope.excludeDiscounted ? "The discount applies to everything in the cart that isn't already on discount." : "The discount applies to everything in the cart."}
+        </p>
+      )}
 
       {scope.appliesTo === "products" && (
         <div className="space-y-3">
@@ -132,6 +169,33 @@ export default function PromoScopeFields({ value, onChange, products = [], categ
           </div>
         </div>
       )}
+
+      {scope.appliesTo === "brands" && (
+        <div className="space-y-3">
+          <p className="text-sm text-gray-500">Every product of these brands gets the discount, including ones added later. Other items stay full price.</p>
+          <Chips ids={scope.brandIds} nameOf={(id) => brandName(brands, id)} onRemove={(id) => set({ brandIds: toggleId(scope.brandIds, id) })} />
+          <div className="max-h-60 overflow-y-auto rounded-xl ring-1 ring-black/[0.08]">
+            {sortedBrands.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-gray-500">No brands yet.</p>
+            ) : (
+              sortedBrands.map((b) => (
+                <CheckRow key={b.brand_Id} checked={scope.brandIds.includes(b.brand_Id)} onChange={() => set({ brandIds: toggleId(scope.brandIds, b.brand_Id) })}>
+                  {b.brand_Name}
+                </CheckRow>
+              ))
+            )}
+          </div>
+          <p className="text-xs text-gray-500">{scope.brandIds.length} selected</p>
+        </div>
+      )}
+
+      <Toggle
+        checked={scope.excludeDiscounted}
+        onChange={(excludeDiscounted) => set({ excludeDiscounted })}
+        label="Skip products on discount"
+        description="Products already on sale stay at their sale price and don't get this code too. Checked at checkout, so a product joins again when its discount ends."
+        className="-mx-3"
+      />
     </div>
   );
 }

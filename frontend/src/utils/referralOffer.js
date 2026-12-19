@@ -58,4 +58,4 @@ export function useReferralOffer() {
   return offer;
 }
 
-export { offerAppliesTo, referralPrice, showsPerProductPrice } from "./referralPricing.js";
+export { offerAppliesTo, offerCoversAll, referralPrice, showsPerProductPrice } from "./referralPricing.js";

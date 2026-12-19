@@ -18,7 +18,9 @@ CREATE OR ALTER PROCEDURE dbo.usp_Affiliate_AddCode
     @IsActive BIT,
     @AppliesTo NVARCHAR(20) = NULL,
     @ProductIds dbo.IntList READONLY,
-    @CategoryIds dbo.IntList READONLY
+    @CategoryIds dbo.IntList READONLY,
+    @BrandIds dbo.IntList READONLY,
+    @ExcludeDiscounted BIT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -48,7 +50,7 @@ BEGIN
          @UsageLimit, @PerCustomerLimit, @ValidFrom, @ValidUntil, @IsActive, @AffiliateId, GETDATE(), GETDATE());
 
     DECLARE @Id INT = CAST(SCOPE_IDENTITY() AS INT);
-    EXEC dbo.usp_PromoCode_SetTargets @Id, @AppliesTo, @ProductIds, @CategoryIds;
+    EXEC dbo.usp_PromoCode_SetTargets @Id, @AppliesTo, @ProductIds, @CategoryIds, @BrandIds, @ExcludeDiscounted;
 
     COMMIT;
     SELECT 0 AS Result, @Id AS Id;

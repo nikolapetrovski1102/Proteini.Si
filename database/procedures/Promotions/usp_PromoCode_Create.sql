@@ -16,7 +16,9 @@ CREATE OR ALTER PROCEDURE dbo.usp_PromoCode_Create
     @IsActive BIT,
     @AppliesTo NVARCHAR(20) = NULL,
     @ProductIds dbo.IntList READONLY,
-    @CategoryIds dbo.IntList READONLY
+    @CategoryIds dbo.IntList READONLY,
+    @BrandIds dbo.IntList READONLY,
+    @ExcludeDiscounted BIT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -41,7 +43,7 @@ BEGIN
          @IsActive, GETDATE(), GETDATE());
 
     DECLARE @PromoCodeId INT = CAST(SCOPE_IDENTITY() AS INT);
-    EXEC dbo.usp_PromoCode_SetTargets @PromoCodeId, @AppliesTo, @ProductIds, @CategoryIds;
+    EXEC dbo.usp_PromoCode_SetTargets @PromoCodeId, @AppliesTo, @ProductIds, @CategoryIds, @BrandIds, @ExcludeDiscounted;
 
     COMMIT;
 

@@ -8,7 +8,7 @@ public interface IPromotionProvider
     Task<PromoCodeEligibility?> GetCodeForValidationAsync(string code, string? customerEmail);
     Task<List<PromoCode>> GetCodesAsync();
     /// <summary>Which of the given products the code applies to (all of them for an "all products" code).</summary>
-    Task<HashSet<int>> GetEligibleProductIdsAsync(int promoCodeId, IEnumerable<int> productIds);
+    Task<HashSet<PromoLineKey>> GetEligibleLinesAsync(int promoCodeId, IEnumerable<PromoLineKey> lines);
     /// <summary>Every product a "products"/"categories" code applies to (empty for an "all products" code).</summary>
     Task<List<int>> GetTargetProductIdsAsync(int promoCodeId);
     Task<(PromotionWriteResult Result, int? PromoCodeId)> CreateCodeAsync(PromoCodeValues values);

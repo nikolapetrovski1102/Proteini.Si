@@ -80,12 +80,14 @@ public class PromoCodeScopeTests
     [InlineData("categories", null, new[] { 9 }, "categories", true)]
     [InlineData("categories", new[] { 1 }, null, null, false)]
     [InlineData("brands", new[] { 1 }, null, null, false)]
-    public void CodeFormScopeIsValidated(string? appliesTo, int[]? productIds, int[]? categoryIds, string? expected, bool valid)
+    [InlineData("brands", null, null, "brands", true, new[] { 5, 0, 5 })]
+    [InlineData("sizes", new[] { 1 }, null, null, false)]
+    public void CodeFormScopeIsValidated(string? appliesTo, int[]? productIds, int[]? categoryIds, string? expected, bool valid, int[]? brandIds = null)
     {
         var dto = new PromotionCodeUpsertDto
         {
             Code = "x", DiscountValue = 10, AppliesTo = appliesTo,
-            ProductIds = productIds?.ToList(), CategoryIds = categoryIds?.ToList()
+            ProductIds = productIds?.ToList(), CategoryIds = categoryIds?.ToList(), BrandIds = brandIds?.ToList()
         };
 
         if (!valid)
@@ -98,7 +100,70 @@ public class PromoCodeScopeTests
         Assert.Equal(expected, scope.AppliesTo);
         if (expected == PromoScope.Products) Assert.Equal([2, 4], scope.ProductIds);
         if (expected == PromoScope.Categories) Assert.Equal([9], scope.CategoryIds);
+        if (expected == PromoScope.Brands) Assert.Equal([5], scope.BrandIds);
         if (expected == PromoScope.All) Assert.Empty(scope.ProductIds);
+    }
+
+    [Fact]
+    public void SkipDiscountedIsKeptWithEveryScope()
+    {
+        var all = PromotionService.ToValues(new PromotionCodeUpsertDto { Code = "x", DiscountValue = 10, ExcludeDiscounted = true }).Scope;
+        Assert.Equal(PromoScope.All, all.AppliesTo);
+        Assert.True(all.ExcludeDiscounted);
+        Assert.False(PromoCodeScope.Everything.ExcludeDiscounted);
+
+        var brands = PromotionService.ToValues(new PromotionCodeUpsertDto
+        {
+            Code = "x", DiscountValue = 10, AppliesTo = "brands", BrandIds = [3], ExcludeDiscounted = true
+        }).Scope;
+        Assert.True(brands.ExcludeDiscounted);
+    }
+
+    [Fact]
+    public async Task AllProductsCodeThatSkipsDiscountsLeavesDiscountedLinesAtFullPrice()
+    {
+        // Two flavours of the same product: variant 11 is on discount, variant 12 isn't.
+        var code = Code(PromoScope.All);
+        code.ExcludeDiscounted = true;
+        var provider = new FakeProvider(code);
+        provider.Discounted.Add(new PromoLineKey(1, 11));
+        var cart = new PromotionValidationDto
+        {
+            Code = "WHEY10",
+            Subtotal = 3000,
+            Items =
+            [
+                new PromotionCartLineDto { ProductId = 1, VariantId = 11, Price = 1000, Quantity = 1 },
+                new PromotionCartLineDto { ProductId = 1, VariantId = 12, Price = 2000, Quantity = 1 }
+            ]
+        };
+
+        var result = await new PromotionService(provider).ValidateAsync(cart);
+
+        Assert.Equal(200m, result.DiscountAmount);           // 10% of the full-price flavour only
+        Assert.Equal([new PromoLineKey(1, 11), new PromoLineKey(1, 12)], provider.AskedForLines);
+    }
+
+    [Fact]
+    public async Task CodeThatSkipsDiscountsIsRejectedWhenEverythingIsDiscounted()
+    {
+        var code = Code(PromoScope.All);
+        code.ExcludeDiscounted = true;
+        var provider = new FakeProvider(code);
+        provider.Discounted.Add(new PromoLineKey(2, null));
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => new PromotionService(provider).ValidateAsync(Cart(2000, (2, 2000, 1))));
+        Assert.Equal(PromotionMath.NoEligibleItems, error.Message);
+    }
+
+    [Fact]
+    public async Task PreviewOfAnAllProductsCodeThatSkipsDiscountsListsItsProducts()
+    {
+        var code = Code(PromoScope.All);
+        code.ExcludeDiscounted = true;
+        var preview = await new PromotionService(new FakeProvider(code, eligible: [4, 2])).GetPreviewAsync("WHEY10");
+        Assert.Equal(PromoScope.All, preview!.AppliesTo);
+        Assert.True(preview.ExcludeDiscounted);
+        Assert.Equal([2, 4], preview.ProductIds);
     }
 
     [Fact]
@@ -152,10 +217,20 @@ public class PromoCodeScopeTests
 
         public Task<PromoCodeEligibility?> GetCodeForValidationAsync(string code1, string? customerEmail) => Task.FromResult(code);
 
-        public Task<HashSet<int>> GetEligibleProductIdsAsync(int promoCodeId, IEnumerable<int> productIds)
+        public List<PromoLineKey> AskedForLines { get; } = [];
+
+        /// <summary>Lines not to discount (e.g. a variant on discount), on top of the eligible products.</summary>
+        public HashSet<PromoLineKey> Discounted { get; } = [];
+
+        public Task<HashSet<PromoLineKey>> GetEligibleLinesAsync(int promoCodeId, IEnumerable<PromoLineKey> lines)
         {
-            AskedFor.AddRange(productIds);
-            return Task.FromResult(eligible == null ? productIds.ToHashSet() : productIds.Where(eligible.Contains).ToHashSet());
+            var list = lines.ToList();
+            AskedForLines.AddRange(list);
+            AskedFor.AddRange(list.Select(line => line.ProductId));
+            return Task.FromResult(list
+                .Where(line => eligible == null || eligible.Contains(line.ProductId))
+                .Where(line => !Discounted.Contains(line))
+                .ToHashSet());
         }
 
         public Task<List<int>> GetTargetProductIdsAsync(int promoCodeId) => Task.FromResult((eligible ?? []).ToList());

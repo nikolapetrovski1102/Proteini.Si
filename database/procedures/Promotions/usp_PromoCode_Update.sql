@@ -17,7 +17,9 @@ CREATE OR ALTER PROCEDURE dbo.usp_PromoCode_Update
     @IsActive BIT,
     @AppliesTo NVARCHAR(20) = NULL,
     @ProductIds dbo.IntList READONLY,
-    @CategoryIds dbo.IntList READONLY
+    @CategoryIds dbo.IntList READONLY,
+    @BrandIds dbo.IntList READONLY,
+    @ExcludeDiscounted BIT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -54,7 +56,7 @@ BEGIN
         UpdatedAt = GETDATE()
     WHERE PromoCodeId = @PromoCodeId;
 
-    EXEC dbo.usp_PromoCode_SetTargets @PromoCodeId, @AppliesTo, @ProductIds, @CategoryIds;
+    EXEC dbo.usp_PromoCode_SetTargets @PromoCodeId, @AppliesTo, @ProductIds, @CategoryIds, @BrandIds, @ExcludeDiscounted;
 
     COMMIT;
     SELECT 0 AS Result;

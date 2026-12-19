@@ -1028,13 +1028,16 @@ export default function ProductDetail() {
   };
 
   // The visitor's affiliate code: shown here, applied at checkout (the cart keeps the regular price).
-  const withCode = (price) =>
+  // onSale: the price is already discounted (some codes skip those).
+  const withCode = (price, onSale = false) =>
     referralPrice(referralOffer, {
       productId: productData?.product?.product_Id,
       price,
       isGiftVoucher: productData?.product?.isGiftVoucher,
+      onSale,
     });
-  const codePrice = withCode(currentPrice);
+  const variantOnSale = (variant) => Boolean(variant) && priceForVariant(variant) < (Number(variant.price) || 0);
+  const codePrice = withCode(currentPrice, originalPrice > 0 && currentPrice < originalPrice);
   const displayPrice = codePrice ?? currentPrice;
   // Fixed-amount or minimum-order codes can't be shown per product, so the card explains them instead.
   const showReferralCard =
@@ -1454,7 +1457,7 @@ export default function ProductDetail() {
                             }`}
                           >
                             {hasStock
-                              ? <Price value={withCode(priceForVariant(variant)) ?? priceForVariant(variant)} />
+                              ? <Price value={withCode(priceForVariant(variant), variantOnSale(variant)) ?? priceForVariant(variant)} />
                               : translate("outOfStock")}
                           </span>
                         </span>
@@ -1802,7 +1805,7 @@ export default function ProductDetail() {
                     return {
                       id: packaging.id,
                       name: packagingLabel(packaging.name),
-                      meta: available ? <Price value={withCode(price) ?? price} /> : translate("outOfStock"),
+                      meta: available ? <Price value={withCode(price, variantOnSale(variant)) ?? price} /> : translate("outOfStock"),
                       disabled: !available,
                     };
                   })}
