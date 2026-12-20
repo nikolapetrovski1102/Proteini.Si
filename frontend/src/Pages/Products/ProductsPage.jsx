@@ -18,6 +18,10 @@ import { formatAmount } from "../../utils/formatPrice";
 // On/off filters kept in the URL as ?key=true.
 const STATUS_FILTER_KEYS = ["onSale", "upcomingPromotions", "newProducts", "bestSellers", "outlet", "inStock", "justForMe"];
 
+// A search or a chosen brand lists every flavour as its own card (manager, 2026-12-19 and 2026-12-20).
+// Other listings keep one card per weight.
+const listsEveryFlavor = (filters) => Boolean(filters.searchTerm) || filters.brandIds?.length > 0;
+
 export default function ProductsPage() {
   const location = useLocation();
   const [products, setProducts] = useState([]);
@@ -215,8 +219,7 @@ export default function ProductsPage() {
         searchTerm:
           filters.searchTerm || combinedFilters.searchTerm || null,
       };
-      // A search lists every flavour as its own card (manager, 2026-12-19).
-      filterParams.splitFlavors = Boolean(filterParams.searchTerm);
+      filterParams.splitFlavors = listsEveryFlavor(filterParams);
 
       listKey = JSON.stringify(filterParams);
       if (!isLoadMore && !force && listKey === lastListKey.current) return;
@@ -825,7 +828,7 @@ export default function ProductsPage() {
         sortOrder: getSortOrder(selectedSort),
         searchTerm: filters.searchTerm || null,
       };
-      filterParams.splitFlavors = Boolean(filterParams.searchTerm);
+      filterParams.splitFlavors = listsEveryFlavor(filterParams);
 
       const data = await api.getFilteredProducts(filterParams);
       return data.totalCount || 0;
@@ -1044,7 +1047,7 @@ export default function ProductsPage() {
                 onQuickPurchaseIntent={() => prefetchQuickPurchase(product)}
                 onToggleFavorite={handleToggleFavorite}
                 isFavorite={favorites[product.product_Id] || false}
-                showFlavor={Boolean(selectedFilters.searchTerm)}
+                showFlavor={listsEveryFlavor(selectedFilters)}
               />
             ))}
           </div>

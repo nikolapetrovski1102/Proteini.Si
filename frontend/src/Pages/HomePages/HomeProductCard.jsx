@@ -24,7 +24,7 @@ export const productHref = (product) =>
  *  large       – wider rail card with a shorter 5:4 image (for featured rails)
  *  language    – "al" shows the Albanian name when there is one
  *  showStock   – mark sold-out products and drop quick purchase for them
- *  showFlavor  – name the card's flavour next to its weight (search results list every flavour)
+ *  showFlavor  – name the card's flavour next to its weight (search and brand listings show every flavour)
  */
 
 /** True when the listed product (or its shown packaging) has nothing left to sell. */
@@ -76,7 +76,7 @@ export default function HomeProductCard({
     product.isVariant && !product.isApparel && (product.variantPackagingName || product.variantUnitCount)
       ? formatPackagingLabel(product.variantPackagingName, product, translate)
       : "";
-  // Search results list each flavour as its own card, so the flavour goes before the weight.
+  // Search and brand listings show each flavour as its own card, so the flavour goes before the weight.
   // A pill count typed as the flavour ("60 капсули") is never shown as a flavour.
   const flavorLabel =
     showFlavor && product.isVariant && !product.isApparel && !parsePillCount(product.variantFlavorName)
