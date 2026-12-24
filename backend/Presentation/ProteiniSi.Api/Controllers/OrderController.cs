@@ -617,6 +617,16 @@ public class OrderController(
         });
     }
 
+    [HttpPost("Admin/{orderId}/mark-paid")]
+    public async Task<IActionResult> MarkPaidByAdmin(int orderId, [FromBody] AdminMarkPaidDto request)
+    {
+        if (!IsAdmin())
+            return Unauthorized(new { message = "Admin access required" });
+
+        var result = await orderService.MarkPaidByAdminAsync(orderId, request?.Transaction_Id);
+        return Ok(new { status = result.Success, message = result.Message, emailSent = result.EmailSent });
+    }
+
     [HttpGet("Admin/{orderId}")]
     public async Task<IActionResult> GetAdminOrderDetails(int orderId)
     {

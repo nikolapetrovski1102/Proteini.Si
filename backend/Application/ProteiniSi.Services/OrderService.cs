@@ -534,6 +534,39 @@ namespace ProteiniSi.Services
             return new PaymentCompletionResult(true, emailSent, emailSent ? "Payment completed and email sent" : "Payment completed but email failed");
         }
 
+        // For card payments cPay took but never reported back (the customer closed the page before the return).
+        // The payment is completed exactly as the cPay return would complete it, but the order keeps the step it
+        // has reached: a shipped order stays shipped. Only an order still waiting for payment moves to "paid" and
+        // gets the order confirmation email; a later order has already been confirmed to the customer.
+        public async Task<PaymentCompletionResult> MarkPaidByAdminAsync(int orderId, string? transactionId)
+        {
+            var order = await orderProvider.GetForAdminStatusAsync(orderId)
+                ?? throw new NotFoundException("Order not found", new { status = false, message = "Order not found" });
+
+            if (IsSuccessfulPaymentStatus(order.Payment_Status))
+                throw new ConflictException("This order is already paid.", new { status = false, message = "This order is already paid." });
+
+            var currentStatus = (order.Order_Status ?? string.Empty).Trim().ToLowerInvariant();
+            if (currentStatus is "rejected" or "cancelled")
+                throw new ConflictException("A rejected or cancelled order cannot be marked as paid.",
+                    new { status = false, message = "A rejected or cancelled order cannot be marked as paid." });
+
+            var reference = string.IsNullOrWhiteSpace(transactionId) ? null : transactionId.Trim();
+            if ((reference?.Length ?? 0) > 100)
+                throw StatusBadRequest("The payment ID is too long.");
+
+            var waitingForPayment = currentStatus is "pending" or "";
+            var result = await CompletePaidOrderAsync(orderId, reference, sendEmail: waitingForPayment,
+                completedOrderStatus: waitingForPayment ? "paid" : order.Order_Status!);
+
+            // Gift vouchers are only created on payment, so their emails go out even when the confirmation does not.
+            if (result.Success && !waitingForPayment)
+                await giftVoucherEmails.SendForOrderAsync(orderId);
+
+            logger.LogInformation("Admin marked order {OrderId} as paid (payment ID {TransactionId})", orderId, reference);
+            return result;
+        }
+
         public async Task<PaymentCompletionResult> CompleteCPayPaymentAsync(int orderId, string? amountToPay, string? transactionId)
         {
             var order = await orderProvider.GetForAdminStatusAsync(orderId);

@@ -9,6 +9,7 @@ public interface IOrderService
     Task<PaymentCompletionResult> CompleteCPayPaymentAsync(int orderId, string? amountToPay, string? transactionId);
     Task<PaymentCompletionResult?> ApplyPaymentStatusAsync(int orderId, string? paymentStatus, string? transactionId);
     Task MarkPaymentFailedAsync(int orderId, string? transactionId);
+    Task<PaymentCompletionResult> MarkPaidByAdminAsync(int orderId, string? transactionId);
 
     Task<(dynamic Order, List<dynamic> Items)> GetConfirmationAsync(int orderId, int userId);
     Task<(dynamic Order, List<dynamic> Items)> GetGuestConfirmationAsync(int orderId, string? guestAccessToken);

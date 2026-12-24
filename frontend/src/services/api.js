@@ -2148,6 +2148,21 @@ export const api = {
     }
   },
 
+  // Completes a card payment cPay took but never reported back; the order keeps its current step.
+  async markAdminOrderPaid(orderId, transactionId) {
+    const response = await fetch(`${API_BASE_URL}/Order/Admin/${orderId}/mark-paid`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.getToken()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ transaction_Id: transactionId || null }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.status === false) throw new Error(data.message || "Failed to mark the order as paid");
+    return data;
+  },
+
   async downloadAdminOrderDocument(orderId, orderNumber = orderId) {
     const response = await fetch(`${API_BASE_URL}/Order/Admin/${orderId}/document`, {
       headers: { Authorization: `Bearer ${this.getToken()}` },

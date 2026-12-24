@@ -106,6 +106,11 @@ public class UpdatePaymentStatusDto
     public string? Transaction_Id { get; set; }
 }
 
+public class AdminMarkPaidDto
+{
+    public string? Transaction_Id { get; set; }
+}
+
 public class AdminUpdateOrderStatusDto
 {
     public int Order_Id { get; set; }

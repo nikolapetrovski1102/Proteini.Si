@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import {
   FiChevronLeft,
   FiChevronRight,
+  FiCreditCard,
   FiDownload,
   FiFileText,
   FiMail,
@@ -78,6 +79,13 @@ const trackingUrlFor = (template, number) => {
   return template.trim().replace(/\{number\}/gi, encodeURIComponent(value));
 };
 
+/* A card order cPay charged but never reported back (customer closed the page) can be marked paid by hand. */
+const PAID_STATUSES = ["completed", "paid", "success", "refunded"];
+const canMarkPaid = (order) =>
+  pick(order, "payment_Method", "Payment_Method") === "credit_card" &&
+  !PAID_STATUSES.includes((pick(order, "payment_Status", "Payment_Status") || "").toLowerCase()) &&
+  !["rejected", "cancelled"].includes((pick(order, "order_Status", "Order_Status") || "").toLowerCase());
+
 const allowedActionsFor = (status) => {
   const allowed = TRANSITIONS[String(status || "").toLowerCase()] || [];
   return ACTIONS.filter((a) => allowed.includes(a.order_Status));
@@ -103,6 +111,7 @@ export default function AdminOrders() {
   const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
   const [shipping, setShipping] = useState(null); // { order, action, trackingNumber, trackingUrl, urlEdited }
   const [trackingTemplate, setTrackingTemplate] = useState("");
+  const [markingPaid, setMarkingPaid] = useState(null); // { order, transactionId }
 
   useEffect(() => {
     api
@@ -234,6 +243,25 @@ export default function AdminOrders() {
     const { order, action, trackingNumber, trackingUrl } = shipping;
     setShipping(null);
     await runAction(order, action, { trackingNumber, trackingUrl });
+  };
+
+  const submitMarkPaid = async (e) => {
+    e?.preventDefault();
+    const { order, transactionId } = markingPaid;
+    const orderId = pick(order, "order_Id", "Order_Id");
+    const orderNumber = pick(order, "order_Number", "Order_Number");
+    setMarkingPaid(null);
+    setSavingOrderId(orderId);
+    try {
+      const result = await api.markAdminOrderPaid(orderId, transactionId.trim());
+      toast.success(`Order #${orderNumber} marked as paid${result?.emailSent ? " · confirmation emailed" : ""}`);
+      await fetchOrders();
+      if (selectedOrderDetails) await openOrderDetails(orderId);
+    } catch (err) {
+      toast.error(err.message || "Failed to mark the order as paid");
+    } finally {
+      setSavingOrderId(null);
+    }
   };
 
   const selectedOrder = selectedOrderDetails?.order;
@@ -469,6 +497,16 @@ export default function AdminOrders() {
               >
                 Download order PDF
               </Button>
+              {canMarkPaid(selectedOrder) && (
+                <Button
+                  variant="secondary"
+                  icon={FiCreditCard}
+                  loading={savingOrderId === pick(selectedOrder, "order_Id", "Order_Id")}
+                  onClick={() => setMarkingPaid({ order: selectedOrder, transactionId: "" })}
+                >
+                  Mark as paid
+                </Button>
+              )}
               {allowedActionsFor(pick(selectedOrder, "order_Status", "Order_Status")).map((action) => (
                 <Button
                   key={action.key}
@@ -632,6 +670,50 @@ export default function AdminOrders() {
               <Notice tone="info">This order is finished — there are no further steps.</Notice>
             )}
           </div>
+        )}
+      </Modal>
+
+      {/* mark a card order paid when cPay charged it but never reported back */}
+      <Modal
+        open={Boolean(markingPaid)}
+        onClose={() => setMarkingPaid(null)}
+        size="sm"
+        title="Mark as paid"
+        description={
+          markingPaid
+            ? `Order #${pick(markingPaid.order, "order_Number", "Order_Number")} · check in the cPay merchant portal that the payment went through first.`
+            : ""
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setMarkingPaid(null)}>
+              Cancel
+            </Button>
+            <Button onClick={submitMarkPaid} icon={FiCreditCard}>
+              Mark as paid
+            </Button>
+          </>
+        }
+      >
+        {markingPaid && (
+          <form onSubmit={submitMarkPaid} className="space-y-4">
+            <Field label="cPay payment ID" hint="Optional. The “ИД број на плаќање” from the cPay portal, kept on the order for reference.">
+              <input
+                className={inputClass}
+                autoFocus
+                inputMode="numeric"
+                maxLength={100}
+                value={markingPaid.transactionId}
+                onChange={(e) => setMarkingPaid((m) => ({ ...m, transactionId: e.target.value }))}
+              />
+            </Field>
+            <p className="text-sm text-gray-600">
+              {["pending", ""].includes((pick(markingPaid.order, "order_Status", "Order_Status") || "").toLowerCase())
+                ? "The order moves to “Paid” and the customer gets the order confirmation email."
+                : "The order stays at its current step and the customer gets no email."}
+            </p>
+            <button type="submit" className="hidden" />
+          </form>
         )}
       </Modal>
 
